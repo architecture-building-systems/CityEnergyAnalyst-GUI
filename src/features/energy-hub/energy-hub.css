@@ -1,0 +1,240 @@
+.cea-hub-controls,
+.cea-hub-caption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cea-hub-controls {
+  margin: 16px 0;
+  align-items: flex-end;
+}
+.cea-hub-controls .ant-segmented {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.cea-hub-controls label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.cea-hub-controls .ant-select {
+  min-width: 150px;
+}
+.cea-hub-caption {
+  padding: 8px 0;
+  align-items: baseline;
+}
+.cea-hub-caption strong {
+  font-size: 17px;
+}
+.cea-hub-caption span {
+  color: #555;
+  font-size: 12px;
+  font-weight: 400;
+}
+.cea-hub-controls label:has(.ant-select) .ant-select {
+  min-width: 200px;
+}
+.cea-hub-scroll {
+  overflow-x: auto;
+  border-block: 1px solid #ddd;
+}
+.cea-hub-chart {
+  width: 100%;
+  min-width: 690px;
+  display: block;
+}
+.cea-hub-heading {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  fill: #555;
+}
+.cea-hub-node {
+  width: 100%;
+  height: 100%;
+  padding: 3px 7px;
+  border: 1px solid #73818b;
+  border-radius: 6px;
+  background: #f7f8f8;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.cea-hub-node.cea-hub-input,
+.cea-hub-node.cea-hub-service {
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+.cea-hub-node[data-auto-sized] {
+  border: 1.5px dashed #4e5d69;
+}
+.cea-hub-node small {
+  display: block;
+}
+.cea-hub-node.cea-hub-equipment {
+  display: block;
+  height: auto;
+  box-sizing: border-box;
+  padding: 4px 7px;
+}
+.cea-hub-node.cea-hub-service {
+  text-align: right;
+}
+.cea-hub-node span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cea-hub-node small,
+.cea-hub-meter {
+  color: #364047;
+  fill: #364047;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.cea-hub-equipment span {
+  display: block;
+  color: #202124;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.cea-hub-equipment span::first-letter,
+.cea-hub-role::first-letter {
+  text-transform: uppercase;
+}
+.cea-hub-equipment span + small {
+  margin-top: 3px;
+}
+.cea-hub-equipment small {
+  color: #535d65;
+  line-height: 13px;
+}
+.cea-hub-equipment .cea-hub-reading {
+  min-height: 13px;
+}
+.cea-hub-equipment .cea-hub-efficiency,
+.cea-hub-equipment .cea-hub-efficiency + .cea-hub-reading {
+  display: inline-block;
+  vertical-align: baseline;
+}
+.cea-hub-efficiency + .cea-hub-reading:not(:empty) {
+  margin-inline-start: 6px;
+}
+.cea-hub-meter {
+  stroke: white;
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+.cea-hub-equipment:hover {
+  border-color: var(--cea-uuen-blue);
+}
+/* An inset ring, so selecting a card never changes its size or the routing. */
+.cea-hub-equipment[aria-pressed='true'] {
+  border-color: var(--cea-uuen-blue);
+  box-shadow: inset 0 0 0 1.5px var(--cea-uuen-blue);
+  background: #f1f7fb;
+}
+/* An auto-sized card stays dashed: its border thickens and the padding gives the
+   space back, so the card keeps its size. */
+.cea-hub-node.cea-hub-equipment[data-auto-sized][aria-pressed='true'] {
+  box-shadow: none;
+  border-width: 3px;
+  padding: 2.5px 5.5px;
+}
+.cea-hub-service:is(:hover, [aria-pressed='true']) span,
+.cea-hub-input:is(:hover, [aria-pressed='true']) span {
+  color: var(--cea-uuen-blue);
+  text-decoration: underline;
+}
+.cea-hub-junction {
+  cursor: pointer;
+}
+.cea-hub-junction circle {
+  fill: #fff;
+  stroke-width: 2px;
+}
+.cea-hub-junction[aria-pressed='true'] circle {
+  stroke-width: 4px;
+}
+.cea-hub-junction text {
+  font-size: 11px;
+  fill: #40464a;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+}
+.cea-hub-flow,
+.cea-hub-trunk {
+  cursor: pointer;
+}
+/* Thin lines and borders by default; a selection draws its own path thicker. */
+.cea-hub-flow:focus,
+.cea-hub-trunk:focus,
+.cea-hub-junction:focus {
+  outline: none;
+}
+.cea-hub-flow:focus-visible path[marker-end],
+.cea-hub-trunk:focus-visible path {
+  stroke-width: 3px;
+}
+.cea-hub-legend,
+.cea-hub-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cea-hub-legend {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: #555;
+  margin: 8px 0;
+}
+.cea-hub-legend i {
+  width: 17px;
+  border-top: 2px solid;
+}
+.cea-hub-legend .cea-hub-tank-key {
+  width: 23px;
+  height: 13px;
+  border: 1.5px dashed #4e5d69;
+  border-radius: 2px;
+}
+.cea-hub-detail,
+.cea-hub-note,
+.cea-hub-totals {
+  margin: 10px 0;
+}
+.cea-hub-detail dl {
+  display: grid;
+  gap: 4px;
+}
+.cea-hub-detail dl div {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr;
+  gap: 8px;
+}
+.cea-hub-detail dt {
+  color: #555;
+}
+.cea-hub-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cea-hub-totals {
+  overflow-x: auto;
+}
+.cea-hub-totals th,
+.cea-hub-totals td {
+  text-align: left;
+  padding: 3px 12px 3px 0;
+}
