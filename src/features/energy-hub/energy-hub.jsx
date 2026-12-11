@@ -88,7 +88,6 @@ function ServiceTotals({ graphs, readMeter, perArea }) {
 function HubView({ buildings, archetype, context }) {
   const [analysis, setAnalysis] = useState('');
   const [network, setNetwork] = useState();
-  const [plan, setPlan] = useState('');
   const [hour, setHour] = useState(null);
   const [basis, setBasis] = useState('Total');
   const [active, setActive] = useState();
@@ -102,7 +101,6 @@ function HubView({ buildings, archetype, context }) {
     archetype,
     analysis,
     network,
-    plan,
   ];
   const day = hour == null ? null : Math.ceil(hour / 24);
   const fetchHub = async (signal, requestedDay) => {
@@ -112,10 +110,7 @@ function HubView({ buildings, archetype, context }) {
       buildings.forEach((b) => params.append('building', b));
       if (requestedDay != null) params.set('day', String(requestedDay));
       if (analysis) params.set('whatif_name', analysis);
-      else {
-        if (network !== undefined) params.set('network_name', network);
-        if (plan) params.set('phasing_plan', plan);
-      }
+      else if (network !== undefined) params.set('network_name', network);
     }
     const { data } = await getScenarioClient().get('/energy-hub/', {
       headers,
@@ -220,26 +215,9 @@ function HubView({ buildings, archetype, context }) {
                   value={network ?? choices.network}
                   onChange={(name) => {
                     setNetwork(name);
-                    setPlan('');
                     setHour(null);
                   }}
                   options={options(choices.networks)}
-                />
-              </label>
-            )}
-            {!analysis && choices?.plans?.length > 0 && (
-              <label>
-                Phasing plan
-                <Select
-                  value={plan}
-                  onChange={(name) => {
-                    setPlan(name);
-                    setHour(null);
-                  }}
-                  options={[
-                    { value: '', label: 'Single network' },
-                    ...options(choices.plans),
-                  ]}
                 />
               </label>
             )}
@@ -330,7 +308,7 @@ function HubView({ buildings, archetype, context }) {
             />
           )}
           <EnergyHubGraph
-            key={JSON.stringify([graph.name, analysis, network, plan])}
+            key={JSON.stringify([graph.name, analysis, network])}
             graph={graph}
             readMeter={(item) => readMeter(graph.name, item)}
             area={perArea ? graph.GFA_m2 : undefined}
