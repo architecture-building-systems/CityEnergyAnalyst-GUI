@@ -217,6 +217,10 @@ const JobStatusBar = () => {
           depsRef.current.queryClient.invalidateQueries({
             queryKey: ['toolParams'],
           });
+          // The Energy Hub reads results, and keeps a day's readings for 5 minutes.
+          depsRef.current.queryClient.invalidateQueries({
+            queryKey: ['energy-hub'],
+          });
 
           // network-layout additionally changes the thermal-network map
           // layer's network selector (fetched directly in Choice.jsx, not via

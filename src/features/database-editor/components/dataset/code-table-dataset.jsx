@@ -5,7 +5,8 @@ import {
 import { MissingDataPrompt } from './missing-data-prompt';
 import { MissingMaterialsPrompt } from './missing-materials-prompt';
 import { TableDataset } from './table-dataset';
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState, useCallback } from 'react';
+import { EnergyHubButton } from 'features/energy-hub/energy-hub';
 
 const MATERIALS_KEY = MATERIALS_DATA_KEY.join('-');
 
@@ -35,6 +36,10 @@ const transformData = (index, data) => {
 export const CodeTableDataset = ({ dataKey, data }) => {
   const schema = useDatabaseSchema(dataKey);
   const tabulatorRef = useRef();
+  const [archetype, setArchetype] = useState(null);
+  const selectArchetype = useCallback((rows) => {
+    setArchetype(rows.length === 1 ? rows[0].const_type : null);
+  }, []);
 
   const key = dataKey.join('-');
   const INDEX_COLUMN = INDEX_COLUMNS[key] ?? 'code';
@@ -54,6 +59,17 @@ export const CodeTableDataset = ({ dataKey, data }) => {
 
   return (
     <div className="cea-database-editor-database-dataset-code">
+      {INDEX_COLUMN === 'const_type' && (
+        <EnergyHubButton
+          archetype={archetype}
+          disabled={!archetype || !data[archetype]}
+          title={
+            archetype
+              ? 'View the saved construction type.'
+              : 'Select one construction type.'
+          }
+        />
+      )}
       <TableDataset
         ref={tabulatorRef}
         key={key}
@@ -62,6 +78,9 @@ export const CodeTableDataset = ({ dataKey, data }) => {
         indexColumn={INDEX_COLUMN}
         schema={schema}
         enableRowSelection={true}
+        onRowSelectionChanged={
+          INDEX_COLUMN === 'const_type' ? selectArchetype : undefined
+        }
       />
     </div>
   );
