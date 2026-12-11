@@ -186,6 +186,10 @@
 .cea-hub-trunk:focus-visible path {
   stroke-width: 3px;
 }
+.cea-hub-junction:focus-visible circle {
+  stroke: currentColor;
+  stroke-width: 2px;
+}
 .cea-hub-legend,
 .cea-hub-legend span {
   display: flex;

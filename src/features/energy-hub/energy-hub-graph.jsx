@@ -71,7 +71,7 @@ export function selectionFocus({ selected, routes, trunks, positions, trunk }) {
     trunk.edges.forEach(addRoute);
     focus.trunks.set(trunks.indexOf(trunk), [trunk.low, trunk.high]);
   } else if (typeof selected === 'number') {
-    addRoute(routes[selected]);
+    if (routes[selected]) addRoute(routes[selected]);
   } else if (positions.has(selected)) {
     routes
       .filter((r) => r.source === selected || r.target === selected)
@@ -252,6 +252,10 @@ export function EnergyHubGraph({
       : null;
   const records = active?.records ?? (active ? [active] : []);
   const focus = selectionFocus({ selected, routes, trunks, positions, trunk });
+  useEffect(() => {
+    // A refetched graph can have fewer lines than the selected index.
+    if (typeof selected === 'number' && !routes[selected]) setSelected(null);
+  }, [routes, selected]);
   useEffect(() => {
     if (selected == null) return undefined;
     // Escape clears the selection first; the dialog closes on the next Escape.
