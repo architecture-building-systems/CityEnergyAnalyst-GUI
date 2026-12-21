@@ -15,19 +15,19 @@ import {
   isCEAAlive,
   createCEAProcess,
   killCEAProcess,
-} from './cea/process.mjs';
-import { getAutoUpdater } from './updater.mjs';
+} from './cea/process.js';
+import { getAutoUpdater } from './updater.js';
 import {
   checkCEAenv,
   createCEAenv,
   getCEAenvVersion,
   updateCEAenv,
-} from './cea/env.mjs';
-import { CEAError } from './cea/errors.mjs';
-import { initLog, openLog } from './log.mjs';
-import { readConfig, writeConfig } from './config.mjs';
-import { checkInternet } from './utils.mjs';
-import { reportStartupFailure } from './telemetry.mjs';
+} from './cea/env.js';
+import { CEAError } from './cea/errors.js';
+import { initLog, openLog } from './log.js';
+import { readConfig, writeConfig } from './config.js';
+import { checkInternet } from './utils.js';
+import { reportStartupFailure } from './telemetry.js';
 
 const appVersion = app.getVersion();
 const CEA_HOST = '127.0.0.1';
@@ -83,6 +83,14 @@ autoUpdater.logger = log;
 if (!gotTheLock) {
   app.quit();
 } else {
+  if (!app.isPackaged) {
+    process.on('message', (msg) => {
+      if (msg === 'electron-dev-quit') {
+        app.quit();
+      }
+    });
+  }
+
   app.on('ready', () => {
     if (app.isPackaged) registerAppProtocol();
     createSplashWindow(CEA_URL);
@@ -119,15 +127,8 @@ if (!gotTheLock) {
   });
 }
 
-const getPreloadPath = () => {
-  const appPath = app.getAppPath();
-  if (app.isPackaged) {
-    return path.join(appPath, 'dist-electron/preload.js');
-  } else {
-    // In dev mode, use the source preload.js directly
-    return path.join(appPath, 'electron/preload.js');
-  }
-};
+const getPreloadPath = () =>
+  path.join(app.getAppPath(), 'dist-electron/preload.cjs');
 
 const createMainWindow = () => {
   const displays = screen.getAllDisplays();

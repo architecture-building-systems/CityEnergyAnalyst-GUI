@@ -2,8 +2,8 @@ import { spawn, execSync } from 'child_process';
 
 import { app, dialog } from 'electron';
 
-import { getMicromambaPath, getCEARootPath } from './env.mjs';
-import { reportStartupFailure } from '../telemetry.mjs';
+import { getMicromambaPath, getCEARootPath } from './env.js';
+import { reportStartupFailure } from '../telemetry.js';
 
 let cea;
 let ceaDetached = false;

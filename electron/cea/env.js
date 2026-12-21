@@ -3,8 +3,8 @@ import path from 'path';
 import os from 'os';
 import { exec, execSync, spawn } from 'child_process';
 import { existsSync } from 'fs';
-import { CEAError, MicromambaError } from './errors.mjs';
-import { downloadFile } from '../download.mjs';
+import { CEAError, MicromambaError } from './errors.js';
+import { downloadFile } from '../download.js';
 import { promisify } from 'util';
 
 const execAsync = promisify(exec);

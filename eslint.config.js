@@ -1,19 +1,19 @@
-const js = require('@eslint/js');
-const globals = require('globals');
-const react = require('eslint-plugin-react');
-const reactHooks = require('eslint-plugin-react-hooks');
-const reactCompiler = require('eslint-plugin-react-compiler');
-const reactRefresh = require('eslint-plugin-react-refresh');
-const importPlugin = require('eslint-plugin-import');
-const jsxA11y = require('eslint-plugin-jsx-a11y');
-const tanstackQuery = require('@tanstack/eslint-plugin-query');
-const simpleImportSort = require('eslint-plugin-simple-import-sort');
-const unusedImports = require('eslint-plugin-unused-imports');
-const sonarjs = require('eslint-plugin-sonarjs');
-const promise = require('eslint-plugin-promise');
-const prettierRecommended = require('eslint-plugin-prettier/recommended');
+import js from '@eslint/js';
+import globals from 'globals';
+import react from 'eslint-plugin-react';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactCompiler from 'eslint-plugin-react-compiler';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import importPlugin from 'eslint-plugin-import';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import tanstackQuery from '@tanstack/eslint-plugin-query';
+import simpleImportSort from 'eslint-plugin-simple-import-sort';
+import unusedImports from 'eslint-plugin-unused-imports';
+import sonarjs from 'eslint-plugin-sonarjs';
+import promise from 'eslint-plugin-promise';
+import prettierRecommended from 'eslint-plugin-prettier/recommended';
 
-module.exports = [
+export default [
   {
     ignores: [
       'node_modules',
