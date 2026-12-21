@@ -2,6 +2,7 @@
   "name": "city-energy-analyst-gui",
   "productName": "CityEnergyAnalyst-GUI",
   "version": "4.0.0-beta.9",
+  "type": "module",
   "description": "Official GUI of the City Energy Analyst tool",
   "homepage": "http://www.cityenergyanalyst.com",
   "repository": "github:architecture-building-systems/CityEnergyAnalyst-GUI",
@@ -15,7 +16,7 @@
     "test:watch": "vitest",
     "lint:fix": "eslint ./src --quiet --fix",
     "lint:format": "prettier --log-level warn --write \"./**/*.{js,jsx,ts,tsx,css,md,json}\" ",
-    "electron:dev": "concurrently \"yarn dev-electron\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:dev": "concurrently -k \"yarn dev-electron\" \"wait-on http://localhost:5173 && vite build --config vite.electron.config.js --mode electron --watch\"",
     "electron:build": "yarn build-electron && electron-builder build --publish never -c.mac.identity=null",
     "electron:release": "yarn build-electron && electron-builder build --publish always"
   },
@@ -109,16 +110,13 @@
     "tabulator-tables": "^4.9.3",
     "zustand": "^5.0.9"
   },
-  "main": "electron/main.mjs",
+  "main": "dist-electron/main.cjs",
   "build": {
     "appId": "com.cityenergyanalyst.gui",
     "productName": "CEA-4 Desktop",
     "directories": {
       "output": "out",
       "buildResources": "build"
-    },
-    "extraMetadata": {
-      "main": "dist-electron/main.js"
     },
     "files": [
       "dist/**",
