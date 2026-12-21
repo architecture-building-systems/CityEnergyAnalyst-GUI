@@ -6,44 +6,75 @@ import electronPath from 'electron';
 import { defineConfig } from 'vite';
 
 function electronRestartPlugin() {
+  // Exceeds killCEAProcess()'s 10s fallback deadline so backend cleanup can finish.
+  const STOP_TIMEOUT_MS = 12000;
+
   let isWatch = false;
   let electronProcess = null;
+  let stopPromise = null;
   let restartScheduled = false;
   let shuttingDown = false;
   let listenersRegistered = false;
   let lifecycleChain = Promise.resolve();
 
-  const stopElectron = () =>
-    new Promise((resolve) => {
-      if (!electronProcess || electronProcess.exitCode !== null) {
-        electronProcess = null;
-        resolve();
+  const isRunning = (proc) =>
+    proc && proc.exitCode === null && proc.signalCode === null;
+
+  const requestQuit = (proc) => {
+    if (!isRunning(proc)) return;
+
+    if (proc.connected) {
+      try {
+        proc.send('electron-dev-quit', (err) => {
+          if (err && isRunning(proc)) {
+            proc.kill('SIGTERM');
+          }
+        });
         return;
+      } catch {
+        // Fall through to signal fallback if IPC channel is unavailable
       }
+    }
 
-      const proc = electronProcess;
+    proc.kill('SIGTERM');
+  };
+
+  const stopElectron = () => {
+    if (stopPromise) return stopPromise;
+
+    if (!isRunning(electronProcess)) {
       electronProcess = null;
+      return Promise.resolve();
+    }
 
+    const proc = electronProcess;
+    electronProcess = null;
+
+    stopPromise = new Promise((resolve) => {
       const forceKillTimer = setTimeout(() => {
-        if (proc.exitCode === null) {
+        if (isRunning(proc)) {
           proc.kill('SIGKILL');
         }
-      }, 5000);
+      }, STOP_TIMEOUT_MS);
 
       proc.once('exit', () => {
         clearTimeout(forceKillTimer);
+        stopPromise = null;
         resolve();
       });
 
-      proc.kill('SIGTERM');
+      requestQuit(proc);
     });
+
+    return stopPromise;
+  };
 
   const startElectron = () => {
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
 
     const proc = spawn(electronPath, ['.'], {
-      stdio: 'inherit',
+      stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
       env,
     });
     electronProcess = proc;
@@ -62,8 +93,8 @@ function electronRestartPlugin() {
 
   const cleanup = () => {
     shuttingDown = true;
-    if (electronProcess && electronProcess.exitCode === null) {
-      electronProcess.kill('SIGTERM');
+    if (isRunning(electronProcess)) {
+      requestQuit(electronProcess);
     }
   };
 
@@ -109,7 +140,8 @@ function electronRestartPlugin() {
       });
     },
     closeWatcher() {
-      cleanup();
+      shuttingDown = true;
+      return stopElectron();
     },
   };
 }

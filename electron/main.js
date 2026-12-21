@@ -83,6 +83,14 @@ autoUpdater.logger = log;
 if (!gotTheLock) {
   app.quit();
 } else {
+  if (!app.isPackaged) {
+    process.on('message', (msg) => {
+      if (msg === 'electron-dev-quit') {
+        app.quit();
+      }
+    });
+  }
+
   app.on('ready', () => {
     if (app.isPackaged) registerAppProtocol();
     createSplashWindow(CEA_URL);
