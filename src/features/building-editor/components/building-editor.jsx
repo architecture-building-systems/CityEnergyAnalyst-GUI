@@ -1,3 +1,4 @@
+import { EnergyHubButton } from 'features/energy-hub/energy-hub';
 import { useSelected } from 'features/input-editor/stores/inputEditorStore';
 import { useBuildingData } from '../hooks/building-data';
 import { Divider, Input, Form, Select, Collapse } from 'antd';
@@ -164,7 +165,13 @@ export const BuildingEditor = () => {
         boxSizing: 'border-box',
       }}
     >
-      <div className="cea-tool-card-title">{building}</div>
+      <div
+        className="cea-tool-card-title"
+        style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}
+      >
+        {building}
+        {buildings?.length > 0 && <EnergyHubButton buildings={buildings} />}
+      </div>
 
       <Divider />
 
