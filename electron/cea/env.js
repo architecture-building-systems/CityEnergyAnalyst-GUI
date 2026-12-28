@@ -155,7 +155,10 @@ export const setupCEAenv = async (version, onStage) => {
     wheelPath,
   ]);
 
-  onStage('verify', 'Checking CEA environment...');
+  onStage(
+    'verify',
+    'Checking CEA environment...\n(this can take a minute the first time)',
+  );
   await verifyCEAenv(version);
 
   await writeFile(getMarkerPath(), JSON.stringify({ version }));
@@ -164,17 +167,19 @@ export const setupCEAenv = async (version, onStage) => {
   }
 };
 
+// Load the whole backend without starting the server. This finds broken packages while the user can
+// still retry, and gets macOS's slow first scan of the native libraries done during setup.
 const verifyCEAenv = async (version) => {
   const env = await getActivatedEnv();
-  const installed = await run(
+  const output = await run(
     getPythonPath(),
-    ['-c', 'import cea; print(cea.__version__)'],
+    ['-c', 'import cea, cea.interfaces.dashboard.app; print(cea.__version__)'],
     { env },
   );
-  if (installed.trim() !== version) {
-    throw new CEAError(
-      `Expected CEA ${version} but found ${installed.trim()}.`,
-    );
+  // Imports may print too, so only the last line is the version
+  const installed = output.trim().split(/\r?\n/).at(-1);
+  if (installed !== version) {
+    throw new CEAError(`Expected CEA ${version} but found ${installed}.`);
   }
 };
 
