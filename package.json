@@ -144,7 +144,7 @@
     },
     "nsis": {
       "createDesktopShortcut": false,
-      "createStartMenuShortcut": false
+      "createStartMenuShortcut": true
     },
     "generateUpdatesFilesForAllChannels": true
   },

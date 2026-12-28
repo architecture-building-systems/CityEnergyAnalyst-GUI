@@ -102,6 +102,37 @@ describe('legacy environment', () => {
     );
   });
 
+  it('removes only what the Windows installer created', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    folders.desktop = path.join(base, 'Desktop');
+    folders.appData = path.join(base, 'Roaming');
+    const root = path.join(base, 'Documents/CEA');
+    const { execPath } = process;
+    process.execPath = path.join(root, 'app/CEA-4 Desktop.exe');
+    const removed = [
+      'dependencies/micromamba/envs/cea/conda-meta/history',
+      'dependencies/micromamba.exe',
+      'Uninstall_CityEnergyAnalyst_4.0.0-beta.9.exe',
+      'CEA Console.lnk',
+      '../../Desktop/CEA Console.lnk',
+    ].map((file) => path.join(root, file));
+    const kept = [
+      'app/CEA-4 Desktop.exe',
+      'CEA Desktop.lnk',
+      'My project/baseline/inputs/zone.shp',
+    ].map((file) => path.join(root, file));
+
+    try {
+      for (const file of [...removed, ...kept]) await write(file);
+      expect(await findLegacyEnv()).toEqual({ root, removable: true });
+      await removeLegacyEnv();
+      expect(removed.filter(existsSync)).toEqual([]);
+      expect(kept.filter((file) => !existsSync(file))).toEqual([]);
+    } finally {
+      process.execPath = execPath;
+    }
+  });
+
   it('does not offer to remove a development install', async () => {
     await installCEA(inRoot('envs/cea'), { dir_info: { editable: true } });
     expect((await findLegacyEnv()).removable).toBe(false);

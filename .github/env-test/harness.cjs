@@ -1,4 +1,5 @@
 // Runs the real built main process with test folders and automatic dialog answers. See run.mjs.
+const childProcess = require('child_process');
 const electron = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +27,36 @@ dialog.showMessageBoxSync = (...args) => {
   return 1;
 };
 
+const clickMenu = (label) =>
+  Menu.getApplicationMenu()
+    .items.flatMap((item) => item.submenu?.items ?? [])
+    .find((item) => item.label.startsWith(label))
+    .click();
+
+// Open the console for real, then check that its window started and that `cea` works in it
+const { spawn } = childProcess;
+childProcess.spawn = (command, args, options) => {
+  const child = spawn(command, args, options);
+  if (String(args).includes('CEA Console')) {
+    setTimeout(() => {
+      const powershell = (script) =>
+        childProcess
+          .spawnSync('powershell.exe', ['-NoProfile', '-Command', script], {
+            env: options.env,
+            encoding: 'utf-8',
+          })
+          .stdout.trim();
+      const isConsole =
+        "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*-NoExit*CEA Console*' }";
+      log('CONSOLE WINDOWS', powershell(`@(${isConsole}).Count`));
+      log('CONSOLE CEA', powershell('(Get-Command cea).Source; cea --version'));
+      powershell(`${isConsole} | ForEach-Object { Stop-Process $_.ProcessId }`);
+      app.quit();
+    }, 5000);
+  }
+  return child;
+};
+
 const start = Date.now();
 app.on('browser-window-created', (_, window) => {
   const contents = window.webContents;
@@ -38,11 +69,9 @@ app.on('browser-window-created', (_, window) => {
   contents.on('did-finish-load', () => {
     if (contents.getURL().includes('splash')) return;
     log(`+${((Date.now() - start) / 1000).toFixed(1)}s MAIN WINDOW`);
-    if (mode === 'remove') {
-      Menu.getApplicationMenu()
-        .items.flatMap((item) => item.submenu?.items ?? [])
-        .find((item) => item.label.startsWith('Remove CEA'))
-        .click();
+    if (mode === 'remove') clickMenu('Remove CEA');
+    else if (mode === 'restart' && process.platform === 'win32') {
+      clickMenu('Open CEA Console');
     } else setTimeout(() => app.quit(), 1000);
   });
 });

@@ -98,6 +98,12 @@ const runApp = async (mode, timeout) => {
     );
     throw new Error(`${mode}: the app did not reach its main window`);
   }
+  if (mode === 'restart' && process.platform === 'win32') {
+    const works =
+      /CONSOLE WINDOWS 1\b/.test(log) &&
+      /CONSOLE CEA .*cea-env.*\r?\n.*version/i.test(log);
+    if (!works) throw new Error('restart: the CEA Console did not work');
+  }
   if (await portInUse())
     throw new Error(`${mode}: the backend is still running`);
 };

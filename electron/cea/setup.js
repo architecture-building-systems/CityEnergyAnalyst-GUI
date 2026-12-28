@@ -10,6 +10,9 @@ import {
 import { CEAError } from './errors.js';
 import { findLegacyEnv, removeLegacyEnv } from './legacy.js';
 
+const DOCS_URL =
+  'https://city-energy-analyst.readthedocs.io/en/latest/installation/desktop-environment.html';
+
 const formatGB = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
 /** @returns {Promise<'remove' | 'keep' | 'quit'>} what to do with the old environment */
@@ -25,12 +28,12 @@ const askAboutLegacyEnv = async (window, { root, removable }) => {
     title: 'CEA environment has moved',
     message: 'This version of CEA needs to set up a new environment',
     detail: [
-      `CEA now keeps its Python environment out of your Documents folder, and installs the same package versions for everyone.`,
+      'CEA now keeps its Python environment in its own folder, and installs the same package versions for everyone.',
       removable
         ? `The old environment in ${root} is no longer used and can be removed once the new one works.`
         : `The old environment in ${root} has a development install of CEA, so it will be left as it is.`,
       'Your projects will not be touched.',
-      'More information: https://city-energy-analyst.readthedocs.io/en/latest/installation/desktop-environment.html',
+      `More information: ${DOCS_URL}`,
     ].join('\n\n'),
     buttons: actions.map((action) => labels[action]),
     defaultId: 0,
@@ -133,8 +136,16 @@ export const prepareCEAenv = async ({ window, online, onStage }) => {
     try {
       await removeLegacyEnv();
     } catch (error) {
-      // The new environment works, so leftovers should not stop CEA from starting
+      // The new environment works, so leftovers should not stop CEA from starting. Expected if CEA
+      // was installed for all users on Windows, where removing it needs an administrator.
       console.error('Could not remove old CEA environment:', error);
+      await dialog.showMessageBox(window, {
+        type: 'warning',
+        title: 'Old CEA environment',
+        message: 'Could not remove all of the old CEA environment',
+        detail: `CEA is ready to use. To free up the space, see "Removing the old environment by hand" at ${DOCS_URL}\n\nThe old environment is in ${legacy.root}`,
+        buttons: ['Continue'],
+      });
     }
   }
   return true;

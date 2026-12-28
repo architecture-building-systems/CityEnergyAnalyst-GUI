@@ -1,8 +1,9 @@
+import { spawn } from 'child_process';
 import { app, dialog, Menu } from 'electron';
 import { readdir, lstat } from 'fs/promises';
 import path from 'path';
 
-import { removeCEAenv } from './cea/env.js';
+import { getActivatedEnv, getCEAenv, removeCEAenv } from './cea/env.js';
 import { getRootPath } from './cea/paths.js';
 import { killCEAProcess } from './cea/process.js';
 
@@ -14,6 +15,37 @@ const getFolderSize = async (dir) => {
     else size += (await lstat(entryPath)).size;
   }
   return size;
+};
+
+// Windows only: replaces the CEA Console shortcuts the CityEnergyAnalyst installer used to create
+const openConsole = async () => {
+  try {
+    if (!(await getCEAenv())) {
+      throw new Error('The CEA environment has not been set up yet.');
+    }
+    // `start` gives PowerShell a window of its own, which outlives the app
+    spawn(
+      process.env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe',
+      [
+        '/d',
+        '/c',
+        'start "CEA Console" powershell.exe -NoLogo -NoExit -ExecutionPolicy Bypass -Command "$Host.UI.RawUI.WindowTitle = \'CEA Console\'"',
+      ],
+      {
+        env: await getActivatedEnv(),
+        cwd: app.getPath('home'),
+        windowsHide: true,
+        windowsVerbatimArguments: true,
+      },
+    ).on('error', (error) => console.error(error));
+  } catch (error) {
+    console.error(error);
+    await dialog.showMessageBox({
+      type: 'error',
+      message: 'Could not open the CEA Console',
+      detail: error.message,
+    });
+  }
 };
 
 const confirmRemoveEnv = async () => {
@@ -82,7 +114,13 @@ export const setAppMenu = () => {
           }
         : {
             label: 'File',
-            submenu: [removeEnvItem, { type: 'separator' }, { role: 'quit' }],
+            submenu: [
+              { label: 'Open CEA Console', click: openConsole },
+              { type: 'separator' },
+              removeEnvItem,
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
           },
       { role: 'editMenu' },
       { role: 'viewMenu' },

@@ -181,6 +181,37 @@
     ${EndIf}
 !macroend
 
+; Offer to remove the Python environment CEA Desktop set up on first launch (see
+; electron/cea/paths.js), which is several GB. Never during an update. A silent uninstall keeps it
+; unless --delete-app-data is passed. The one-click uninstaller switches itself to silent once the
+; user has confirmed, so look for /S on the command line rather than testing ${Silent}.
+!macro customUnInstall
+    ${ifNot} ${isUpdated}
+    ${andIf} ${FileExists} "$LOCALAPPDATA\cea-env\*.*"
+        ${GetParameters} $R0
+        StrCpy $R2 "ask"
+        ClearErrors
+        ${GetOptions} $R0 "/S" $R1
+        ${ifNot} ${Errors}
+            StrCpy $R2 "keep"
+        ${endIf}
+        ClearErrors
+        ${GetOptions} $R0 "--delete-app-data" $R1
+        ${ifNot} ${Errors}
+            StrCpy $R2 "remove"
+        ${endIf}
+        ClearErrors
+        ${if} $R2 == "ask"
+            MessageBox MB_YESNO|MB_ICONQUESTION "Also remove the CEA environment? This frees several GB. Your projects will not be touched.$\r$\n$\r$\nChoose No if you plan to reinstall CEA Desktop." IDNO +2
+            StrCpy $R2 "remove"
+        ${endIf}
+        ${if} $R2 == "remove"
+            RMDir /r "$LOCALAPPDATA\cea-env"
+            ClearErrors
+        ${endIf}
+    ${endIf}
+!macroend
+
 !macro customUnInstallCheck
     !insertmacro ceaHandleOldUninstallCheck
 !macroend

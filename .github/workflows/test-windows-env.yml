@@ -54,3 +54,27 @@ jobs:
         run: |
           version=$(grep __version__ cea/cea/__init__.py | cut -d'"' -f2)
           node .github/env-test/run.mjs release "$RUNNER_TEMP/env test" "$version"
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build the installer
+        shell: bash
+        run: |
+          corepack enable
+          yarn install --immutable
+          yarn build-electron
+          yarn electron-builder build --win --publish never
+
+      - name: Install, reinstall and uninstall
+        shell: pwsh
+        run: .github/env-test/installer.ps1
