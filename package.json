@@ -126,12 +126,6 @@
     "mac": {
       "icon": "public/cea.png",
       "target": "default",
-      "extraResources": [
-        {
-          "from": "dependencies",
-          "to": "."
-        }
-      ],
       "publish": [
         "github"
       ]
@@ -150,7 +144,7 @@
     },
     "nsis": {
       "createDesktopShortcut": false,
-      "createStartMenuShortcut": false
+      "createStartMenuShortcut": true
     },
     "generateUpdatesFilesForAllChannels": true
   },

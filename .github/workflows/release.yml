@@ -1,0 +1,154 @@
+# Builds CEA Desktop for Windows and macOS and uploads it to a draft release. Publish the CEA release
+# with the same version first: the app downloads its Python environment from there.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, the same as the CEA release (e.g. 4.0.0-beta.10)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: release
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  # Creating the draft here also stops the two builds from racing to create one each
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Create the draft release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the CEA release is published and complete
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version number. Leave out the leading 'v'."
+            exit 1
+          fi
+          # Drafts cannot be found by tag, so this only succeeds once the release is published
+          if ! assets=$(gh api "repos/architecture-building-systems/CityEnergyAnalyst/releases/tags/v$VERSION" --jq '.assets[].name'); then
+            echo "::error::CEA v$VERSION is not published. Publish it before building CEA Desktop."
+            exit 1
+          fi
+          for pattern in 'pyproject\.toml' 'pixi\.lock' 'SHA256SUMS' 'cityenergyanalyst-.*\.whl'; do
+            if ! grep -qx "$pattern" <<< "$assets"; then
+              echo "::error::CEA v$VERSION has no file matching $pattern, so CEA Desktop could not set up its environment."
+              exit 1
+            fi
+          done
+
+      - name: Create release draft
+        run: |
+          if gh release view "v$VERSION" --json isDraft --jq .isDraft > draft.txt 2> /dev/null; then
+            if [ "$(cat draft.txt)" = "true" ]; then exit 0; fi
+            echo "::error::CEA Desktop v$VERSION is already published."
+            exit 1
+          fi
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "v$VERSION" --draft --title "v$VERSION" --target "$GITHUB_SHA" --generate-notes "${prerelease[@]}"
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    permissions:
+      contents: write # Upload to the draft release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build and upload
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          VITE_POSTHOG_KEY: ${{ secrets.POSTHOG_API_KEY }}
+        run: |
+          corepack enable
+          yarn install --immutable
+          yarn version "$VERSION"
+          # .gitignored and read by build/installer.nsh, which sends no telemetry without it
+          if [ -n "$POSTHOG_API_KEY" ]; then
+            printf '!define POSTHOG_API_KEY "%s"\n' "$POSTHOG_API_KEY" > build/telemetry-key.nsh
+          fi
+          yarn electron:release
+
+  macos:
+    needs: prepare
+    runs-on: macos-latest
+    permissions:
+      contents: write # Upload to the draft release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Save Apple API key to file
+        env:
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        run: echo -n "$APPLE_API_KEY_BASE64" | base64 -d -o "$RUNNER_TEMP/api_key.p8"
+
+      # electron-builder derives its temporary keychain path from a hash of the
+      # project directory, so signing multiple architectures (--arm64 --x64) out
+      # of the same directory races multiple internal signing processes against
+      # the same keychain file and can fail with "SecKeychainUnlock: ... not
+      # correct". Creating and unlocking the keychain ourselves once, then
+      # pointing electron-builder at it via CSC_KEYCHAIN, avoids that race.
+      - name: Import code-signing certificate
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 -d -o "$CERTIFICATE_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          security import "$CERTIFICATE_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -qE '^[[:space:]]*[1-9][0-9]*\)'
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          KEYCHAINS=()
+          while IFS= read -r keychain; do
+            KEYCHAINS+=("$keychain")
+          done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"$//')
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "${KEYCHAINS[@]}"
+
+          echo "CSC_KEYCHAIN=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+      - name: Build, sign and upload
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ runner.temp }}/api_key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          corepack enable
+          yarn install --immutable
+          yarn version "$VERSION"
+          yarn electron:release --arm64 --x64

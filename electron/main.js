@@ -11,19 +11,10 @@ import {
 import path from 'path';
 import { pathToFileURL } from 'url';
 
-import {
-  isCEAAlive,
-  createCEAProcess,
-  killCEAProcess,
-} from './cea/process.js';
+import { isCEAAlive, createCEAProcess, killCEAProcess } from './cea/process.js';
 import { getAutoUpdater } from './updater.js';
-import {
-  checkCEAenv,
-  createCEAenv,
-  getCEAenvVersion,
-  updateCEAenv,
-} from './cea/env.js';
-import { CEAError } from './cea/errors.js';
+import { prepareCEAenv } from './cea/setup.js';
+import { enableRemoveEnv, setAppMenu } from './menu.js';
 import { initLog, openLog } from './log.js';
 import { readConfig, writeConfig } from './config.js';
 import { checkInternet } from './utils.js';
@@ -93,6 +84,7 @@ if (!gotTheLock) {
 
   app.on('ready', () => {
     if (app.isPackaged) registerAppProtocol();
+    setAppMenu();
     createSplashWindow(CEA_URL);
   });
 
@@ -138,7 +130,7 @@ const createMainWindow = () => {
     primaryDisplay ||
     displays.reduce((a, b) =>
       a.workArea.width * a.workArea.height >
-        b.workArea.width * b.workArea.height
+      b.workArea.width * b.workArea.height
         ? a
         : b,
     );
@@ -219,7 +211,8 @@ function createSplashWindow(url) {
     const preflightChecks = async () => {
       const sendPreflightEvent = (message) => {
         console.log(message);
-        splashWindow.webContents.send('preflightEvents', message);
+        // Setup can outlast the splash window if the user closes it
+        splashWindow?.webContents.send('preflightEvents', message);
       };
 
       // Check for internet connection
@@ -318,52 +311,17 @@ function createSplashWindow(url) {
 
       // Check for CEA environment (only in production)
       if (app.isPackaged) {
-        preflightStage = 'env_check';
-        sendPreflightEvent('Checking for CEA environment...');
-        var ceaEnvExists = true;
-        let ceaEnvIsEditable = false;
-
-        try {
-          ceaEnvIsEditable = await checkCEAenv();
-        } catch (error) {
-          // Will throw CEAError if env does not exist
-          if (error instanceof CEAError) ceaEnvExists = false;
-          // Exit on any other errors
-          else throw error;
-        }
-
-        // Create CEA env is does not exist
-        if (!ceaEnvExists) {
-          // Throw error if no internet connection
-          if (!internetConnection) {
-            sendPreflightEvent('No internet connection');
-            throw new CEAError(
-              'Unable to verify/create CEA environment. (No internet connection)',
-            );
-          }
-
-          preflightStage = 'env_create';
-          sendPreflightEvent(
-            `Creating CEA environment (${appVersion})...\n(this might take a few minutes)`,
-          );
-          // Fetch CEA version that is the same as the app
-          await createCEAenv(`v${appVersion}`);
-        }
-
-        // Only update CEA from github if not installed as editable package
-        if (!ceaEnvIsEditable && internetConnection) {
-          // Check CEA version
-          const ceaVersion = await getCEAenvVersion();
-          console.debug({ appVersion, ceaVersion });
-
-          // Update CEA if outdated
-          if (ceaVersion != appVersion) {
-            preflightStage = 'env_update';
-            sendPreflightEvent(
-              `Updating CEA environment (${ceaVersion} -> ${appVersion})...`,
-            );
-            await updateCEAenv(`v${appVersion}`);
-          }
+        const ready = await prepareCEAenv({
+          window: splashWindow,
+          online: internetConnection,
+          onStage: (stage, message) => {
+            preflightStage = stage;
+            sendPreflightEvent(message);
+          },
+        });
+        if (!ready) {
+          app.exit();
+          return;
         }
       }
 
@@ -377,7 +335,7 @@ function createSplashWindow(url) {
         return;
       } else {
         console.log('cea backend not running, starting...');
-        createCEAProcess(url, splashWindow, () => {
+        await createCEAProcess(url, splashWindow, () => {
           console.log('cea backend process created...');
           createMainWindow();
           return;
@@ -387,9 +345,15 @@ function createSplashWindow(url) {
 
     try {
       await preflightChecks();
+      enableRemoveEnv();
     } catch (error) {
       console.error(error);
       await reportStartupFailure(preflightStage, { error });
+
+      if (error?.userNotified) {
+        app.exit();
+        return;
+      }
 
       const errorMessage = error?.message
         ? `Details:\n${error.message}\n\n`
@@ -398,7 +362,7 @@ function createSplashWindow(url) {
         type: 'error',
         title: 'CEA Error',
         message:
-          'CEA has encounted an error on startup.\n The application will exit now.',
+          'CEA has encountered an error on startup.\n The application will exit now.',
         detail: `${errorMessage}You can report this error to us at our GitHub page\n (https://github.com/architecture-building-systems/CityEnergyAnalyst/issues).`,
         buttons: ['Show logs', 'Exit'],
         defaultId: 0,
