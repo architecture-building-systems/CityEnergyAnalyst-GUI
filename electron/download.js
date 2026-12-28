@@ -1,8 +1,9 @@
-import { finished } from 'stream/promises';
-import { Readable } from 'stream';
-import { createWriteStream, existsSync } from 'fs';
+import { createHash } from 'crypto';
+import { createWriteStream } from 'fs';
+import { mkdir, rename, rm } from 'fs/promises';
 import { dirname } from 'path';
-import { mkdir } from 'fs/promises';
+import { Readable, Transform } from 'stream';
+import { pipeline } from 'stream/promises';
 
 const fetchWithRetry = async (url, options = {}, retries = 3, delay = 1000) => {
   try {
@@ -22,19 +23,40 @@ const fetchWithRetry = async (url, options = {}, retries = 3, delay = 1000) => {
   }
 };
 
-export const downloadFile = async (url, dest) => {
-  // Ensure directory exists
-  const dir = dirname(dest);
-  if (!existsSync(dir)) await mkdir(dir);
+/**
+ * Download to a temporary file and move it into place only once it is complete and, if `sha256`
+ * is given, verified. `dest` is therefore never left partially written.
+ */
+export const downloadFile = async (url, dest, { sha256, onProgress } = {}) => {
+  await mkdir(dirname(dest), { recursive: true });
 
-  // Overwrite file if exists
-  const stream = createWriteStream(dest, { flags: 'w' });
+  const partial = `${dest}.partial`;
+  const hash = createHash('sha256');
 
   try {
-    const { body } = await fetchWithRetry(url);
-    await finished(Readable.fromWeb(body).pipe(stream));
+    const response = await fetchWithRetry(url);
+    const total = Number(response.headers.get('content-length')) || null;
+    let received = 0;
+
+    await pipeline(
+      Readable.fromWeb(response.body),
+      new Transform({
+        transform(chunk, _encoding, callback) {
+          hash.update(chunk);
+          received += chunk.length;
+          onProgress?.(received, total);
+          callback(null, chunk);
+        },
+      }),
+      createWriteStream(partial),
+    );
+
+    if (sha256 && hash.digest('hex') !== sha256) {
+      throw new Error(`Checksum of ${url} does not match.`);
+    }
+    await rename(partial, dest);
   } catch (error) {
-    stream.close();
+    await rm(partial, { force: true });
     throw error;
   }
 };

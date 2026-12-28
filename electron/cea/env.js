@@ -1,262 +1,199 @@
-import { app } from 'electron';
-import path from 'path';
-import os from 'os';
-import { exec, execSync, spawn } from 'child_process';
 import { existsSync } from 'fs';
-import { CEAError, MicromambaError } from './errors.js';
+import { mkdir, readFile, readdir, rm, statfs, writeFile } from 'fs/promises';
+import path from 'path';
+
 import { downloadFile } from '../download.js';
-import { promisify } from 'util';
+import { CEAError } from './errors.js';
+import {
+  getManifestPath,
+  getPrefixPath,
+  getPythonPath,
+  getRootPath,
+} from './paths.js';
+import { ensurePixi, run, runPixi } from './pixi.js';
 
-const execAsync = promisify(exec);
+const RELEASES_URL =
+  'https://github.com/architecture-building-systems/CityEnergyAnalyst/releases/download';
 
-// Get app path - handles both packaged and dev modes
-const getAppPath = () => {
-  return app.isPackaged ? app.getAppPath() : process.cwd();
+// Downloaded packages and the environment built from them exist side by side during setup
+export const REQUIRED_DISK_SPACE = 6 * 1024 ** 3;
+
+// Written last, so an environment without it was never finished and has to be rebuilt
+const getMarkerPath = () => path.join(getRootPath(), 'ready.json');
+
+export const getFreeDiskSpace = async () => {
+  await mkdir(getRootPath(), { recursive: true });
+  const { bavail, bsize } = await statfs(getRootPath());
+  return bavail * bsize;
 };
 
-// Build paths object once
-const buildPaths = () => {
-  const appPath = getAppPath();
-  const isPackaged = app.isPackaged;
-
-  return {
-    darwin: {
-      micromamba: isPackaged
-        ? path.join(process.resourcesPath, os.arch(), 'micromamba')
-        : path.join(appPath, 'dependencies', os.arch(), 'micromamba'),
-      root: path.join(app.getPath('documents'), 'CityEnergyAnalyst'),
-    },
-    win32: {
-      micromamba: path.join(
-        path.dirname(process.execPath),
-        '..',
-        'dependencies',
-        'micromamba.exe',
-      ),
-      root: path.join(
-        path.dirname(process.execPath),
-        '..',
-        'dependencies',
-        'micromamba',
-      ),
-    },
-  };
-};
-
-const paths = buildPaths();
-export const getMicromambaPath = (check = false) => {
-  const _path = paths?.[process.platform]?.['micromamba'];
-
-  if (_path == null || !existsSync(_path)) {
-    console.debug({ micromambaPath: _path });
-    throw new MicromambaError('Unable to find path to micromamba.');
+/** True if CEA was installed with `pip install -e` in this environment, i.e. by a developer. */
+export const hasEditableCEA = async (prefix) => {
+  const sitePackages = [path.join(prefix, 'Lib', 'site-packages')];
+  try {
+    const libs = await readdir(path.join(prefix, 'lib'));
+    for (const lib of libs.filter((name) => name.startsWith('python3.'))) {
+      sitePackages.push(path.join(prefix, 'lib', lib, 'site-packages'));
+    }
+  } catch {
+    // Windows environments have no lib/python3.x
   }
 
-  // Try running micromamba
-  if (check) {
+  for (const dir of sitePackages) {
     try {
-      execSync(`"${_path}" --version`);
-    } catch (error) {
-      console.error(error);
-      throw new MicromambaError('Unable to run micromamba.');
+      const distInfo = (await readdir(dir)).find((name) =>
+        /^cityenergyanalyst-.*\.dist-info$/i.test(name),
+      );
+      if (!distInfo) continue;
+      const directUrl = JSON.parse(
+        await readFile(path.join(dir, distInfo, 'direct_url.json'), 'utf-8'),
+      );
+      if (directUrl.dir_info?.editable) return true;
+    } catch {
+      // No such folder, or CEA was installed from a wheel or git
     }
   }
-
-  return _path;
+  return false;
 };
 
-export const getCEARootPath = () => {
-  const _path = paths?.[process.platform]?.['root'];
-
-  if (_path == null) {
-    console.debug({ ceaPath: _path });
-    throw new CEAError('Unable to determine path to CEA environment.');
-  }
-
-  return _path;
-};
-
-export const getCEAenvVersion = async () => {
-  const versionCmd = 'python -c "import cea; print(cea.__version__)"';
-
+/** @returns {Promise<{ version: string, editable: boolean } | null>} null if there is no usable environment */
+export const getCEAenv = async () => {
   try {
-    const { stdout } = await execAsync(
-      `"${getMicromambaPath()}" -r "${getCEARootPath()}" -n cea run ${versionCmd}`,
-    );
-    const ceaVersion = stdout.toString().trim();
-    console.debug({ ceaVersion });
-
-    return ceaVersion;
-  } catch (error) {
-    console.error(error);
-    throw new CEAError('Could not find CEA in the environment.');
+    const { version } = JSON.parse(await readFile(getMarkerPath(), 'utf-8'));
+    if (!version || !existsSync(getPythonPath())) return null;
+    return { version, editable: await hasEditableCEA(getPrefixPath()) };
+  } catch {
+    return null;
   }
 };
 
-export const checkCEAenv = async () => {
-  // Check if CEA is in the environment
-  try {
-    await execAsync(
-      `"${getMicromambaPath(true)}" -r "${getCEARootPath()}" -n cea run cea --version`,
-    );
+/** Parse `sha256sum` output into { filename: checksum }. */
+export const parseChecksums = (text) =>
+  Object.fromEntries(
+    text
+      .split(/\r?\n/)
+      .map((line) => line.match(/^([0-9a-f]{64}) [ *]([\w.+-]+)$/))
+      .filter(Boolean)
+      .map(([, checksum, name]) => [name, checksum]),
+  );
 
-    // Check if CEA is installed as editable package (i.e. dev mode)
-    const { stdout } = await execAsync(
-      `"${getMicromambaPath(true)}" -r "${getCEARootPath()}" -n cea run pip show cityenergyanalyst`,
-    );
-    return stdout.toString().trim().includes('Editable project location');
-  } catch (error) {
-    console.error(error);
-    throw new CEAError(
-      'CEA environment has not been created or is not configured correctly.',
-    );
+// Fetch the files describing the environment, all of them or none
+const fetchReleaseFiles = async (version) => {
+  const releaseUrl = `${RELEASES_URL}/v${version}`;
+  const dir = path.join(getRootPath(), 'release');
+  await rm(dir, { recursive: true, force: true });
+
+  const checksumsPath = path.join(dir, 'SHA256SUMS');
+  await downloadFile(`${releaseUrl}/SHA256SUMS`, checksumsPath);
+  const checksums = parseChecksums(await readFile(checksumsPath, 'utf-8'));
+
+  const wheel = Object.keys(checksums).find((name) => name.endsWith('.whl'));
+  if (!checksums['pyproject.toml'] || !checksums['pixi.lock'] || !wheel) {
+    throw new CEAError(`The CEA ${version} release is missing files.`);
   }
+
+  for (const name of ['pyproject.toml', 'pixi.lock', wheel]) {
+    await downloadFile(`${releaseUrl}/${name}`, path.join(dir, name), {
+      sha256: checksums[name],
+    });
+  }
+  return { dir, wheelPath: path.join(dir, wheel) };
 };
 
-const fetchCondaLock = async (ceaVersion, condaLockPath) => {
-  const condaLockUrl = `https://raw.githubusercontent.com/architecture-building-systems/CityEnergyAnalyst/${ceaVersion}/conda-lock.yml`;
-  console.debug({
-    message: 'Fetching conda-lock.yml',
-    condaLockUrl,
-    condaLockPath,
+/**
+ * Create the environment for a CEA version, or update the existing one to it.
+ * @param {string} version CEA version, without the leading "v"
+ * @param {(stage: string, message: string) => void} onStage called as each step starts, with a
+ *   fixed stage name for telemetry and a message for the user
+ */
+export const setupCEAenv = async (version, onStage) => {
+  onStage('fetch_pixi', 'Downloading setup tools...');
+  let lastPercent = -1;
+  await ensurePixi((received, total) => {
+    const percent = total ? Math.floor((received / total) * 100) : 0;
+    if (percent < lastPercent + 5) return;
+    lastPercent = percent;
+    onStage('fetch_pixi', `Downloading setup tools... ${percent}%`);
   });
 
+  onStage('fetch_lock', `Downloading CEA ${version}...`);
+  const { dir, wheelPath } = await fetchReleaseFiles(version);
+
+  // From here on the existing environment is being changed
+  await rm(getMarkerPath(), { force: true });
+  for (const name of ['pyproject.toml', 'pixi.lock']) {
+    await writeFile(
+      path.join(path.dirname(getManifestPath()), name),
+      await readFile(path.join(dir, name)),
+    );
+  }
+
+  const started = Date.now();
+  const installMessage =
+    'Downloading and installing packages...\n(this might take a few minutes)';
+  onStage('pixi_install', installMessage);
+  // pixi prints no progress without a terminal, so show that time is passing
+  const ticker = setInterval(() => {
+    const seconds = Math.round((Date.now() - started) / 1000);
+    onStage('pixi_install', `${installMessage}\n${seconds}s elapsed`);
+  }, 5000);
   try {
-    await downloadFile(condaLockUrl, condaLockPath);
-  } catch (error) {
-    console.error(error);
-    throw new Error(`Unable to fetch conda environment file.`);
+    await runPixi('install');
+  } finally {
+    clearInterval(ticker);
+  }
+
+  onStage('install_cea', `Installing CEA ${version}...`);
+  // The lock already holds every dependency, so take nothing from PyPI
+  await run(getPythonPath(), [
+    '-m',
+    'pip',
+    'install',
+    '--no-index',
+    '--no-deps',
+    '--force-reinstall',
+    wheelPath,
+  ]);
+
+  onStage('verify', 'Checking CEA environment...');
+  await verifyCEAenv(version);
+
+  await writeFile(getMarkerPath(), JSON.stringify({ version }));
+  for (const name of ['cache', 'release']) {
+    await rm(path.join(getRootPath(), name), { recursive: true, force: true });
   }
 };
 
-const installCEA = async (ceaVersion) => {
-  const ceaGitUrl = `https://github.com/architecture-building-systems/CityEnergyAnalyst.git@${ceaVersion}`;
-  console.debug({ message: 'Installing CEA from git', ceaGitUrl });
-
-  // Install CEA to CEA env
-  try {
-    await new Promise((resolve, reject) => {
-      const child = spawn(getMicromambaPath(), [
-        '-r',
-        getCEARootPath(),
-        '-n',
-        'cea',
-        'run',
-        'pip',
-        'install',
-        // Avoid the shared per-user pip cache, which can be locked or
-        // permission-denied on Windows (Errno 13)
-        '--no-cache-dir',
-        `git+${ceaGitUrl}`,
-      ]);
-
-      child.stdout.on('data', (data) => {
-        console.debug(data.toString().trim());
-      });
-
-      var err = '';
-      child.stderr.on('data', (data) => {
-        err += data.toString();
-      });
-
-      child.on('exit', (code) => {
-        if (code > 0) {
-          reject(err);
-        }
-
-        resolve();
-      });
-    });
-  } catch (error) {
-    console.error(error);
-    throw new MicromambaError('Could not install CEA into CEA environment.');
+const verifyCEAenv = async (version) => {
+  const env = await getActivatedEnv();
+  const installed = await run(
+    getPythonPath(),
+    ['-c', 'import cea; print(cea.__version__)'],
+    { env },
+  );
+  if (installed.trim() !== version) {
+    throw new CEAError(
+      `Expected CEA ${version} but found ${installed.trim()}.`,
+    );
   }
 };
 
-export const createCEAenv = async (ceaVersion) => {
-  const condaLockPath = path.join(`${getCEARootPath()}`, 'conda-lock.yml');
-
-  await fetchCondaLock(ceaVersion, condaLockPath);
-
-  // Create CEA env using micromamba
-  try {
-    await new Promise((resolve, reject) => {
-      const child = spawn(getMicromambaPath(), [
-        '-r',
-        getCEARootPath(),
-        '-n',
-        'cea',
-        'create',
-        '-f',
-        condaLockPath,
-        '-y',
-      ]);
-
-      child.stdout.on('data', (data) => {
-        console.debug(data.toString().trim());
-      });
-
-      var err = '';
-      child.stderr.on('data', (data) => {
-        err += data.toString();
-      });
-
-      child.on('exit', (code) => {
-        if (code > 0) {
-          reject(err);
-        }
-
-        resolve();
-      });
-    });
-  } catch (error) {
-    console.error(error);
-    throw new MicromambaError('Could not create CEA environment.');
+/** Variables an activated environment has (PATH, GDAL_DATA, PROJ_LIB...), on top of our own. */
+export const getActivatedEnv = async () => {
+  const hook = JSON.parse(await runPixi('shell-hook', ['--json']));
+  const env = { ...process.env, PYTHONNOUSERSITE: '1' };
+  // Windows names are case-insensitive, but a copied environment is a plain object: without this,
+  // "Path" and "PATH" could both be passed on
+  if (process.platform === 'win32') {
+    const activated = new Set(
+      Object.keys(hook.environment_variables).map((key) => key.toUpperCase()),
+    );
+    for (const key of Object.keys(env)) {
+      if (activated.has(key.toUpperCase())) delete env[key];
+    }
   }
-
-  await installCEA(ceaVersion);
+  return { ...env, ...hook.environment_variables };
 };
 
-export const updateCEAenv = async (ceaVersion) => {
-  const condaLockPath = path.join(`${getCEARootPath()}`, 'conda-lock.yml');
-
-  await fetchCondaLock(ceaVersion, condaLockPath);
-
-  // Update CEA env using micromamba
-  try {
-    await new Promise((resolve, reject) => {
-      const child = spawn(getMicromambaPath(), [
-        '-r',
-        getCEARootPath(),
-        '-n',
-        'cea',
-        'create',
-        '-f',
-        condaLockPath,
-        '-y',
-      ]);
-
-      child.stdout.on('data', (data) => {
-        console.debug(data.toString().trim());
-      });
-
-      var err = '';
-      child.stderr.on('data', (data) => {
-        err += data.toString();
-      });
-
-      child.on('exit', (code) => {
-        if (code > 0) {
-          reject(err);
-        }
-
-        resolve();
-      });
-    });
-  } catch (error) {
-    console.error(error);
-    throw new MicromambaError('Could not update CEA environment.');
-  }
-
-  await installCEA(ceaVersion);
-};
+export const removeCEAenv = () =>
+  rm(getRootPath(), { recursive: true, force: true, maxRetries: 5 });
