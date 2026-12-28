@@ -27,11 +27,15 @@ dialog.showMessageBoxSync = (...args) => {
   return 1;
 };
 
-const clickMenu = (label) =>
+const findMenu = (label) =>
   Menu.getApplicationMenu()
     .items.flatMap((item) => item.submenu?.items ?? [])
-    .find((item) => item.label.startsWith(label))
-    .click();
+    .find((item) => item.label.startsWith(label));
+const clickMenu = (label) => {
+  const item = findMenu(label);
+  if (!item.enabled) throw new Error(`"${label}" is disabled`);
+  item.click();
+};
 
 // Open the console for real, then check that its window started and that `cea` works in it
 const { spawn } = childProcess;
@@ -64,6 +68,9 @@ app.on('browser-window-created', (_, window) => {
   contents.send = (channel, message) => {
     const seconds = ((Date.now() - start) / 1000).toFixed(1);
     if (!/elapsed|%/.test(message)) log(`+${seconds}s`, message);
+    if (/packages/.test(message) && findMenu('Remove CEA').enabled) {
+      log('ERROR: the environment can be removed during setup');
+    }
     return send(channel, message);
   };
   contents.on('did-finish-load', () => {

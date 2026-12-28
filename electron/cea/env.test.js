@@ -137,6 +137,13 @@ describe('legacy environment', () => {
     await installCEA(inRoot('envs/cea'), { dir_info: { editable: true } });
     expect((await findLegacyEnv()).removable).toBe(false);
   });
+
+  it('recognises development installs made by older versions of pip', async () => {
+    await write(
+      inRoot('envs/cea/lib/python3.8/site-packages/CityEnergyAnalyst.egg-link'),
+    );
+    expect((await findLegacyEnv()).removable).toBe(false);
+  });
 });
 
 describe('downloadFile', () => {

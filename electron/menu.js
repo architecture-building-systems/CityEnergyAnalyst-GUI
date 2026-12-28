@@ -7,6 +7,8 @@ import { getActivatedEnv, getCEAenv, removeCEAenv } from './cea/env.js';
 import { getRootPath } from './cea/paths.js';
 import { killCEAProcess } from './cea/process.js';
 
+const REMOVE_ENV_ID = 'remove-cea-env';
+
 const getFolderSize = async (dir) => {
   let size = 0;
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -65,7 +67,7 @@ const confirmRemoveEnv = async () => {
     type: 'warning',
     title: 'Remove CEA environment',
     message: `Remove the CEA environment (${(size / 1024 ** 3).toFixed(1)} GB)?`,
-    detail: `This deletes ${root} and closes CEA. Any running simulations will stop. Your projects will not be touched.\n\nTo uninstall, delete the app afterwards. Opening it again sets the environment up from scratch, which needs an internet connection.`,
+    detail: `This deletes ${root} and closes CEA. Any running simulations will stop and unsaved changes will be lost. Your projects will not be touched.\n\nTo uninstall, delete the app afterwards. Opening it again sets the environment up from scratch, which needs an internet connection.`,
     buttons: ['Remove and quit', 'Cancel'],
     defaultId: 1,
     cancelId: 1,
@@ -83,11 +85,20 @@ const confirmRemoveEnv = async () => {
       detail: `Delete this folder by hand: ${root}\n\n${error.message}`,
     });
   }
-  app.quit();
+  // Not quit(), which a page with unsaved changes can cancel: the backend is already gone
+  app.exit();
+};
+
+export const enableRemoveEnv = () => {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(REMOVE_ENV_ID);
+  if (item) item.enabled = true;
 };
 
 export const setAppMenu = () => {
   const removeEnvItem = {
+    id: REMOVE_ENV_ID,
+    // Until startup has finished, setup could still be writing to the environment
+    enabled: false,
     label: 'Remove CEA environment...',
     click: confirmRemoveEnv,
   };

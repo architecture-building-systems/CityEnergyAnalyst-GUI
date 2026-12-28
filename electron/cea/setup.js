@@ -4,6 +4,7 @@ import { openLog } from '../log.js';
 import {
   getCEAenv,
   getFreeDiskSpace,
+  removeCEAenv,
   REQUIRED_DISK_SPACE,
   setupCEAenv,
 } from './env.js';
@@ -44,7 +45,13 @@ const askAboutLegacyEnv = async (window, { root, removable }) => {
 
 /** Make sure there is room to set up. Returns true if the old environment was removed for it. */
 const ensureDiskSpace = async (window, legacy) => {
-  const free = await getFreeDiskSpace();
+  let free = await getFreeDiskSpace();
+  if (free >= REQUIRED_DISK_SPACE) return false;
+
+  // An interrupted setup may be what is using the space. It is only worth keeping if there is room
+  // to finish it.
+  await removeCEAenv();
+  free = await getFreeDiskSpace();
   if (free >= REQUIRED_DISK_SPACE) return false;
 
   const shortage = `Setting up CEA needs about ${formatGB(REQUIRED_DISK_SPACE)} of free disk space, but only ${formatGB(free)} is available.`;
@@ -71,23 +78,30 @@ const ensureDiskSpace = async (window, legacy) => {
   return true;
 };
 
+/** @returns {Promise<boolean>} whether to try again */
+const askToRetry = async (window, error) => {
+  for (;;) {
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'error',
+      title: 'CEA Error',
+      message: 'Could not set up the CEA environment',
+      detail: `${error.message}\n\nCheck your internet connection and try again.`,
+      buttons: ['Retry', 'Show logs', 'Exit'],
+      defaultId: 0,
+      cancelId: 2,
+    });
+    if (response !== 1) return response === 0;
+    openLog();
+  }
+};
+
 const setupWithRetry = async (window, version, onStage) => {
   for (;;) {
     try {
       return await setupCEAenv(version, onStage);
     } catch (error) {
       console.error(error);
-      const { response } = await dialog.showMessageBox(window, {
-        type: 'error',
-        title: 'CEA Error',
-        message: 'Could not set up the CEA environment',
-        detail: `${error.message}\n\nCheck your internet connection and try again.`,
-        buttons: ['Retry', 'Show logs', 'Exit'],
-        defaultId: 0,
-        cancelId: 2,
-      });
-      if (response === 1) openLog();
-      if (response !== 0) {
+      if (!(await askToRetry(window, error))) {
         error.userNotified = true;
         throw error;
       }

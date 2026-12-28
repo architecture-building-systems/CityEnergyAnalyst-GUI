@@ -14,7 +14,7 @@ import { pathToFileURL } from 'url';
 import { isCEAAlive, createCEAProcess, killCEAProcess } from './cea/process.js';
 import { getAutoUpdater } from './updater.js';
 import { prepareCEAenv } from './cea/setup.js';
-import { setAppMenu } from './menu.js';
+import { enableRemoveEnv, setAppMenu } from './menu.js';
 import { initLog, openLog } from './log.js';
 import { readConfig, writeConfig } from './config.js';
 import { checkInternet } from './utils.js';
@@ -345,6 +345,7 @@ function createSplashWindow(url) {
 
     try {
       await preflightChecks();
+      enableRemoveEnv();
     } catch (error) {
       console.error(error);
       await reportStartupFailure(preflightStage, { error });

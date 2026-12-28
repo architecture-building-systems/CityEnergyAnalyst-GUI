@@ -41,7 +41,12 @@ export const hasEditableCEA = async (prefix) => {
 
   for (const dir of sitePackages) {
     try {
-      const distInfo = (await readdir(dir)).find((name) =>
+      const files = await readdir(dir);
+      // Written instead of dist-info by older versions of pip and CEA
+      if (files.some((name) => /^cityenergyanalyst\.egg-link$/i.test(name))) {
+        return true;
+      }
+      const distInfo = files.find((name) =>
         /^cityenergyanalyst-.*\.dist-info$/i.test(name),
       );
       if (!distInfo) continue;

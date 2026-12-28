@@ -86,8 +86,14 @@ const runApp = async (mode, timeout) => {
       'inherit',
     ],
   });
-  const timer = setTimeout(() => child.kill(), timeout);
-  await new Promise((resolve) => child.on('exit', resolve));
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill();
+  }, timeout);
+  const exit = await new Promise((resolve) => {
+    child.on('exit', (code, signal) => resolve(signal ?? code));
+  });
   clearTimeout(timer);
 
   const log = fs.readFileSync(logPath, 'utf-8');
@@ -98,6 +104,9 @@ const runApp = async (mode, timeout) => {
     );
     throw new Error(`${mode}: the app did not reach its main window`);
   }
+  if (log.includes('ERROR: ')) throw new Error(`${mode}: see the log above`);
+  if (timedOut) throw new Error(`${mode}: the app did not exit in time`);
+  if (exit !== 0) throw new Error(`${mode}: the app exited with ${exit}`);
   if (mode === 'restart' && process.platform === 'win32') {
     const works =
       /CONSOLE WINDOWS 1\b/.test(log) &&
@@ -118,6 +127,11 @@ try {
     'setup: not marked ready',
   );
   await runApp('restart', 3 * 60_000);
+  // Like a page with unsaved changes, which must not keep the app open without its backend
+  fs.writeFileSync(
+    path.join(appDir, 'dist/index.html'),
+    '<script>window.onbeforeunload = () => false;</script>ok',
+  );
   await runApp('remove', 5 * 60_000);
   check(!fs.existsSync(root), 'remove: environment still there');
   console.log('PASSED');
