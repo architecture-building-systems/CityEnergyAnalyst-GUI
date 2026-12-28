@@ -23,7 +23,11 @@
 ; swallowed and never blocks or fails the install.
 
 !include "FileFunc.nsh"
-!include /NONFATAL "telemetry-key.nsh" ; defines POSTHOG_API_KEY when CI supplied one; local/fork builds omit it
+; Defines POSTHOG_API_KEY when CI supplied one; local/fork builds omit it. Not `!include /NONFATAL`:
+; that warns when the file is missing, and electron-builder treats warnings as errors.
+!if /FileExists "${BUILD_RESOURCES_DIR}\telemetry-key.nsh"
+  !include "${BUILD_RESOURCES_DIR}\telemetry-key.nsh"
+!endif
 
 !define POSTHOG_HOST "https://eu.i.posthog.com/capture/"
 

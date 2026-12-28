@@ -47,7 +47,7 @@ childProcess.spawn = (command, args, options) => {
           })
           .stdout.trim();
       const isConsole =
-        "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*-NoExit*CEA Console*' }";
+        "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*-NoExit*CEA Console*' }";
       log('CONSOLE WINDOWS', powershell(`@(${isConsole}).Count`));
       log('CONSOLE CEA', powershell('(Get-Command cea).Source; cea --version'));
       powershell(`${isConsole} | ForEach-Object { Stop-Process $_.ProcessId }`);
