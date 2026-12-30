@@ -15,7 +15,7 @@ The stepper runs `1. Create & Edit` › `2. Simulate` › `3. Visualise & Analys
 ## Locking
 
 - Running a simulation or a Step 1 setup job locks Step 1 **for that scenario only**. Other scenarios stay editable.
-- The locked step shows a lock icon, and the dock reads `Editing locked while simulation runs`.
+- The locked step shows a lock icon, and the dock names the kind of job holding the lock: `Editing locked while simulation runs` or `Editing locked while setup job runs`.
 
 ## Stale results
 
@@ -56,7 +56,7 @@ Layers, 3D, reset camera, compass, zoom in and out, and hide overlays.
 
 ## Pathway Builder
 
-Hidden by default. It appears when a pathway is created from the scenario switcher, or when `Pathways [BETA]` is enabled in Global Settings.
+Hidden by default. It appears when a pathway is created from the scenario switcher, or when `Pathways [BETA]` is enabled in Global Settings. Neither option is offered in Demo Mode, because the demo API does not support pathways.
 
 ## Secondary workspaces
 
@@ -72,12 +72,12 @@ The context pill, stepper and utility pill stay visible in all of them.
 
 - Views: `Table` and `Topology`.
 - Writable in Step 1 when unlocked. Read-only from Steps 2 and 3 and in Demo Mode.
-- The Topology inspector shows the impact of a change (`5 of 15 buildings`). Saving re-maps buildings that have Archetype Lock on.
+- The Topology inspector shows the impact of a change (`5 of 15 buildings`). Archetype Lock is set per scenario, not per building. When it is on for the active scenario, saving re-maps the buildings that use a changed archetype.
 
 ## Demo Mode
 
 - Opens on Step 3.
-- Hides the job status pill.
+- Hides the job status pill and all Pathway Builder controls, including `Pathways [BETA]` in Global Settings.
 - Step 1 and the Database Editor can be browsed but not edited.
 
 ## Not supported yet

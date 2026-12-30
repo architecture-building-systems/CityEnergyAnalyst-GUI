@@ -536,7 +536,7 @@ motion:
 - **Terms:** a **building** is one footprint (`B1000`). The **zone** is the study area containing those buildings. Write `15 buildings`, not `15 zones`. Also use **project**, **scenario**, **archetype**, **envelope** and **thermal network**.
 - **Numbers:** full values with separators in tables and inspectors (`49,973 m²`); compact values only in KPI cards and legends (`81k m²`). Always show the unit, smaller and muted beside KPI figures.
 - **Compound units:** `W/m²K`, `J/m²K`, `kWh/m²`, `kgCO₂/m²`.
-- **Unavailable actions:** say why, then give the next step (`Read-only demo scenario. Sign in to edit.`).
+- **Unavailable actions:** say why, then give the next step (`Read-only demo scenario. Sign in to work with your own projects.`).
 
 ## Components
 
@@ -556,10 +556,10 @@ Build on shadcn/ui. Add a custom component only where the table says so.
 | Context pill, stepper, icon rail, dock | Custom                               | `shadow-chrome`; every icon button has a tooltip and an accessible name                  |
 | Floating panel, drawer, sheet          | Custom                               | `shadow-panel`, `rounded-2xl`                                                            |
 
-Sticker sheets exist in `components/` for these variants. The rest still need one.
+Sticker sheets are planned for these variants, at the paths below. None are in the repo yet.
 
-- **Button** → `@components/button.html`: `button-primary`, `button-primary-disabled`, `button-secondary`, `button-icon`, `button-icon-active`, `button-with-icon`
-- **Card** → `@components/card.html`: `card-elevated`, `card-action`, `card-interactive-2`
-- **Table** → `@components/table.html`: `table-standard`, `table-selectable`
-- **Tabs** → `@components/tabs.html`: `tabs-horizontal`, `tabs-with-icon`
-- **Typography** → `@components/typography.html`: `typography-display`, `typography-body`, `typography-label`, `typography-mono`
+- **Button** → `components/button.html`: `button-primary`, `button-primary-disabled`, `button-secondary`, `button-icon`, `button-icon-active`, `button-with-icon`
+- **Card** → `components/card.html`: `card-elevated`, `card-action`, `card-interactive-2`
+- **Table** → `components/table.html`: `table-standard`, `table-selectable`
+- **Tabs** → `components/tabs.html`: `tabs-horizontal`, `tabs-with-icon`
+- **Typography** → `components/typography.html`: `typography-display`, `typography-body`, `typography-label`, `typography-mono`
