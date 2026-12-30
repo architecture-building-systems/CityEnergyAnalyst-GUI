@@ -217,6 +217,10 @@ const JobStatusBar = () => {
           depsRef.current.queryClient.invalidateQueries({
             queryKey: ['toolParams'],
           });
+          // An open Energy Hub shows the results that this job may have changed.
+          depsRef.current.queryClient.invalidateQueries({
+            queryKey: ['energy-hub'],
+          });
 
           // network-layout additionally changes the thermal-network map
           // layer's network selector (fetched directly in Choice.jsx, not via
