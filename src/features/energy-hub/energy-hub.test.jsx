@@ -501,3 +501,52 @@ it('selects the whole supply path of a chiller through its assembly purchase', (
   );
   expect(high).toBeLessThanOrEqual(trunks[grid].high);
 });
+
+it('reads a day again when the hub is reopened, but not for each hour of that day', async () => {
+  // The current properties can change without a job, such as by saving a new supply system.
+  let load = 10;
+  const get = vi.fn((_, { params }) => {
+    const day = params.get('day');
+    const result = graph('A', load);
+    for (const item of [...result.nodes, ...result.edges])
+      if (item.meter && day)
+        item.meter = {
+          ...item.meter,
+          values: Array(24).fill(load),
+          dates: Array(24).fill(date),
+        };
+    return Promise.resolve({
+      data: { graphs: [result], analyses: [], networks: [] },
+    });
+  });
+  getScenarioClient.mockReturnValue({ get });
+  const dayRequests = () =>
+    get.mock.calls.filter(([, { params }]) => params.get('day')).length;
+  const user = userEvent.setup();
+  const client = new QueryClient();
+  const openHourly = async () => {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <EnergyHubButton buildings={['A']} />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Energy Hub' }));
+    await user.click(await screen.findByText('Hourly'));
+    return view;
+  };
+
+  const { unmount } = await openHourly();
+  await screen.findByText(date, { selector: '.cea-hub-caption span' });
+  expect(screen.getAllByText('10 kWh').length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByLabelText('Simulation hour'), {
+    target: { value: '2' },
+  });
+  expect(dayRequests()).toBe(1);
+
+  // jsdom never ends the dialog's closing animation, so unmount it with its cache kept.
+  unmount();
+  load = 25;
+  await openHourly();
+  await vi.waitFor(() => expect(dayRequests()).toBe(2));
+  expect((await screen.findAllByText('25 kWh')).length).toBeGreaterThan(0);
+});

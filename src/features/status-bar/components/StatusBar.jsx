@@ -217,7 +217,7 @@ const JobStatusBar = () => {
           depsRef.current.queryClient.invalidateQueries({
             queryKey: ['toolParams'],
           });
-          // The Energy Hub reads results, and keeps a day's readings for 5 minutes.
+          // An open Energy Hub shows the results that this job may have changed.
           depsRef.current.queryClient.invalidateQueries({
             queryKey: ['energy-hub'],
           });

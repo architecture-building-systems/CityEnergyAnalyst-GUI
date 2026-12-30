@@ -130,7 +130,6 @@ function HubView({ buildings, archetype, context }) {
     queryFn: ({ signal }) => fetchHub(signal, day),
     enabled: day != null && !!query.data && !query.isPlaceholderData,
     retry: false,
-    staleTime: 5 * 60 * 1000,
   });
   const series = useMemo(
     () =>

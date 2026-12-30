@@ -1,9 +1,7 @@
 import { app } from 'electron';
 
-// `electron .` (dev) loads this file without Vite, where import.meta.env is undefined.
-const env = import.meta.env ?? {};
-const key = env.VITE_POSTHOG_KEY;
-const host = env.VITE_POSTHOG_HOST || 'https://eu.i.posthog.com';
+const key = import.meta.env?.VITE_POSTHOG_KEY;
+const host = import.meta.env?.VITE_POSTHOG_HOST || 'https://eu.i.posthog.com';
 
 // A startup failure is reported at most once per run, so a timeout followed by an exit is one event.
 let startupFailureReported = false;

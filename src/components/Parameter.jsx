@@ -537,7 +537,6 @@ const Parameter = ({
     case 'SimulatedPathwayMultiChoiceParameter':
     case 'SubfolderMultiChoiceParameter':
     case 'WhatIfNameMultiChoiceParameter':
-    case 'SolarPanelMultiChoiceParameter':
     case 'ComponentMultiChoiceParameter': {
       const options = choices.map((choice) => ({
         label: choice,

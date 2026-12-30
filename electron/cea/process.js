@@ -2,8 +2,9 @@ import { spawn, execSync } from 'child_process';
 
 import { app, dialog } from 'electron';
 
-import { getMicromambaPath, getCEARootPath } from './env.mjs';
-import { reportStartupFailure } from '../telemetry.mjs';
+import { getActivatedEnv } from './env.js';
+import { getPythonPath } from './paths.js';
+import { reportStartupFailure } from '../telemetry.js';
 
 let cea;
 let ceaDetached = false;
@@ -15,30 +16,24 @@ function logCEAError(error) {
   console.error('CEA process error:', error);
 }
 
-export function createCEAProcess(url, BrowserWindow, callback) {
+export async function createCEAProcess(url, BrowserWindow, callback) {
   console.log(`createCEAProcess(${url})`);
 
   const spawnOptions = {
     // Create a new process group on Unix-like systems to facilitate killing child processes
     detached: process.platform !== 'win32',
+    env: await getActivatedEnv(),
   };
 
   ceaDetached = spawnOptions.detached;
 
-  // For windows
-  if (process.platform === 'win32') {
-    cea = spawn(
-      getMicromambaPath(),
-      ['-r', getCEARootPath(), '-n', 'cea', 'run', 'cea', 'dashboard'],
-      spawnOptions,
-    );
-  } else {
-    cea = spawn(
-      getMicromambaPath(),
-      ['-r', getCEARootPath(), '-n', 'cea', 'run', 'cea', 'dashboard'],
-      spawnOptions,
-    );
-  }
+  // Run Python directly rather than through `pixi run`, so there is no wrapper process that could
+  // exit and leave the backend holding the port
+  cea = spawn(
+    getPythonPath(),
+    ['-m', 'cea.interfaces.cli.cli', 'dashboard'],
+    spawnOptions,
+  );
 
   // Shared by the error and exit handlers so only the first failure shows a dialog
   let startupFailureHandled = false;
@@ -98,7 +93,7 @@ export function createCEAProcess(url, BrowserWindow, callback) {
     dialog.showMessageBoxSync(BrowserWindow, {
       type: 'error',
       title: 'CEA Error',
-      message: 'CEA has encounted an error on startup',
+      message: 'CEA has encountered an error on startup',
       detail: startupError,
       buttons: ['Exit CEA'],
     });
