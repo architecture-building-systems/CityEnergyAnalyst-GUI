@@ -550,3 +550,41 @@ it('reads a day again when the hub is reopened, but not for each hour of that da
   await vi.waitFor(() => expect(dayRequests()).toBe(2));
   expect((await screen.findAllByText('25 kWh')).length).toBeGreaterThan(0);
 });
+
+it('keeps the subtotals per m² when the shown building has no floor area', async () => {
+  const user = userEvent.setup();
+  const graphs = [graph('A', 100), graph('C', 900)];
+  for (const { nodes } of graphs)
+    for (const { meter } of nodes)
+      if (meter) Object.assign(meter, { hour: null, date: null, year: 2020 });
+  graphs[0].GFA_m2 = 100;
+  getScenarioClient.mockReturnValue({
+    get: vi.fn().mockResolvedValue({ data: { graphs, analyses: [] } }),
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <EnergyHubButton buildings={['A', 'C']} />
+    </QueryClientProvider>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Energy Hub' }));
+  await user.click(await screen.findByText('Per m²', { exact: true }));
+  await user.click(screen.getByText('Selected building service loads'));
+  const table = within(screen.getByRole('table'));
+  const expectSubtotal = () => {
+    expect(table.getByText('1 kWh/m²')).toBeInTheDocument();
+    expect(table.getByText('1 of 2')).toBeInTheDocument();
+  };
+  expectSubtotal();
+
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  await user.click(
+    await screen.findByText('C', { selector: '.ant-select-item *' }),
+  );
+  await screen.findByRole('button', { name: 'Space heating 0.9 MWh' });
+  expectSubtotal();
+  // C's own diagram can only show totals, and says so.
+  expect(
+    screen.getByText(/No floor area for this building/),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Per m²', { exact: true })).toBeInTheDocument();
+});

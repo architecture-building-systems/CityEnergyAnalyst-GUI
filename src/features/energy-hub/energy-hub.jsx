@@ -158,7 +158,10 @@ function HubView({ buildings, archetype, context }) {
   const choices = query.data;
   const data = query.isPlaceholderData ? undefined : query.data;
   const graph = data?.graphs.find((g) => g.name === active) ?? data?.graphs[0];
-  const canNormalize = graph?.has_results && hasFloorArea(graph);
+  // The basis applies to the whole selection; a building without floor area shows totals.
+  const canNormalize = data?.graphs.some(
+    (g) => g.has_results && hasFloorArea(g),
+  );
   const perArea = canNormalize && basis === 'Per m²';
   const datedMeter =
     graph &&
@@ -299,6 +302,11 @@ function HubView({ buildings, archetype, context }) {
                 No published readings for this hour.
               </p>
             )}
+          {perArea && graph.has_results && !hasFloorArea(graph) && (
+            <p className="cea-hub-note">
+              No floor area for this building. The diagram shows totals.
+            </p>
+          )}
           {data.graphs.length > 1 && (
             <ServiceTotals
               graphs={data.graphs}
@@ -310,7 +318,7 @@ function HubView({ buildings, archetype, context }) {
             key={JSON.stringify([graph.name, analysis, network])}
             graph={graph}
             readMeter={(item) => readMeter(graph.name, item)}
-            area={perArea ? graph.GFA_m2 : undefined}
+            area={perArea && hasFloorArea(graph) ? graph.GFA_m2 : undefined}
           />
         </>
       )}
