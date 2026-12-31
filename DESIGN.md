@@ -311,14 +311,16 @@ A solid `mark-info` topology edge means synced. Selection, hover and row states 
 
 ### Status
 
-| Status                 | Surface and text                   | Icon                 |
-| :--------------------- | :--------------------------------- | :------------------- |
-| Info, job running      | `info`                             | `mark-info`          |
-| Job queued             | `muted`                            | `muted-foreground`   |
-| Success, job done      | `success`                          | `success-foreground` |
-| Caution, stale results | `caution`, with `caution-border`   | `caution-foreground` |
-| Warning                | `alert` surface, `foreground` text | `mark-warning`       |
-| Error, job failed      | `alert`                            | `cea-red`            |
+| Status                     | Surface and text                   | Icon                 |
+| :------------------------- | :--------------------------------- | :------------------- |
+| Info, job running          | `info`                             | `mark-info`          |
+| Job queued                 | `muted`                            | `muted-foreground`   |
+| Ready to run               | `info`                             | `mark-info`          |
+| Needs other steps, skipped | `muted`                            | `muted-foreground`   |
+| Success, job done          | `success`                          | `success-foreground` |
+| Caution, stale results     | `caution`, with `caution-border`   | `caution-foreground` |
+| Warning                    | `alert` surface, `foreground` text | `mark-warning`       |
+| Error, job failed          | `alert`                            | `cea-red`            |
 
 ## Typography
 
@@ -421,27 +423,28 @@ spacing:
 
 A lane on each edge holds compact pills and rails. Panels open inward from the lanes and never overlap them.
 
-| Element                  | Size and position                                                       |
-| :----------------------- | :---------------------------------------------------------------------- |
-| Viewport inset           | 16px on all sides                                                       |
-| Context pill and stepper | 44px high each, 8px apart, top centre                                   |
-| Utility pill             | 44px high, top right                                                    |
-| Icon rails               | 44px wide including border; 36px buttons, 3px padding                   |
-| Map controls             | 44px wide, lower right; 32px buttons                                    |
-| KPI and legend card      | At most 68px high, bottom left, with the scale bar beside it            |
-| Bottom dock              | 44px high, bottom centre                                                |
-| Map attribution          | Bottom right, below the map controls                                    |
-| Rail to panel gap        | 12px                                                                    |
-| Side panels              | 360px wide by default, 340–380px allowed                                |
-| Panel and rail top       | 124px from the viewport top; 164px when the 32px wizard pill is showing |
-| Bottom drawer            | 260–340px high, resizable, 96px from the viewport bottom                |
-| Floating sheets          | Top at 124px; 16px inset on the other sides                             |
-| Toasts                   | Top centre, 124px from the viewport top, 384px wide                     |
+| Element                  | Size and position                                                             |
+| :----------------------- | :---------------------------------------------------------------------------- |
+| Viewport inset           | 16px on all sides                                                             |
+| Context pill and stepper | 44px high each, 8px apart, top centre                                         |
+| Utility pill             | 44px high, top right                                                          |
+| Icon rails               | 44px wide including border; 36px buttons, 3px padding                         |
+| Map controls             | 44px wide, lower right; 32px buttons                                          |
+| KPI and legend card      | At most 68px high, bottom left, with the scale bar beside it                  |
+| Bottom dock              | 44px high, bottom centre                                                      |
+| Map attribution          | Bottom right, below the map controls                                          |
+| Rail to panel gap        | 12px                                                                          |
+| Side panels              | 360px wide by default, 340–380px allowed                                      |
+| Simulation graph panel   | Fills the width left beside the 360px form, 12px gap; the graph scales to fit |
+| Panel and rail top       | 124px from the viewport top; 164px when the 32px wizard pill is showing       |
+| Bottom drawer            | 260–340px high, resizable, 96px from the viewport bottom                      |
+| Floating sheets          | Top at 124px; 16px inset on the other sides                                   |
+| Toasts                   | Top centre, 124px from the viewport top, 384px wide                           |
 
 ### Viewports
 
 - **1280px and wider:** full layout.
-- **768–1279px:** the inspector and bottom drawer are mutually exclusive, and at least 55% of the map stays visible.
+- **768–1279px:** the inspector and bottom drawer are mutually exclusive, and at least 55% of the map stays visible. The simulation graph is exempt while it is open.
 - **Below 768px:** not supported yet. Show a message asking for a wider window. Do not shrink the desktop layout to fit; mobile will get its own UI design.
 
 ### Density
