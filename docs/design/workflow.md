@@ -43,6 +43,7 @@ Step 2 opens on a list of stages in running order, not a toolbar of equal icons.
 ### Runs
 
 - Choosing a script shows every step its run needs. One button runs them all in order (`Run 3 steps`). Prerequisites that are done and not stale are skipped. The chosen script always runs, even if it is already `Done`.
+- To check results before continuing, run a prerequisite on its own first. Later runs skip it unless it is stale.
 - `Settings` opens a prerequisite's form, with `Return to Load Modelling` to go back. Settings for every step are fixed when the run starts.
 - Optional inputs, such as photovoltaic potentials for District Supply System, are offered as checkboxes and add their own steps to the run.
 - Each step keeps its own status and log.
