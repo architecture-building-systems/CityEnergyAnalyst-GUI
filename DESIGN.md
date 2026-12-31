@@ -423,23 +423,23 @@ spacing:
 
 A lane on each edge holds compact pills and rails. Panels open inward from the lanes and never overlap them.
 
-| Element                  | Size and position                                                             |
-| :----------------------- | :---------------------------------------------------------------------------- |
-| Viewport inset           | 16px on all sides                                                             |
-| Context pill and stepper | 44px high each, 8px apart, top centre                                         |
-| Utility pill             | 44px high, top right                                                          |
-| Icon rails               | 44px wide including border; 36px buttons, 3px padding                         |
-| Map controls             | 44px wide, lower right; 32px buttons                                          |
-| KPI and legend card      | At most 68px high, bottom left, with the scale bar beside it                  |
-| Bottom dock              | 44px high, bottom centre                                                      |
-| Map attribution          | Bottom right, below the map controls                                          |
-| Rail to panel gap        | 12px                                                                          |
-| Side panels              | 360px wide by default, 340–380px allowed                                      |
-| Simulation graph panel   | Fills the width left beside the 360px form, 12px gap; the graph scales to fit |
-| Panel and rail top       | 124px from the viewport top; 164px when the 32px wizard pill is showing       |
-| Bottom drawer            | 260–340px high, resizable, 96px from the viewport bottom                      |
-| Floating sheets          | Top at 124px; 16px inset on the other sides                                   |
-| Toasts                   | Top centre, 124px from the viewport top, 384px wide                           |
+| Element                  | Size and position                                                                                                                 |
+| :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| Viewport inset           | 16px on all sides                                                                                                                 |
+| Context pill and stepper | 44px high each, 8px apart, top centre                                                                                             |
+| Utility pill             | 44px high, top right                                                                                                              |
+| Icon rails               | 44px wide including border; 36px buttons, 3px padding                                                                             |
+| Map controls             | 44px wide, lower right; 32px buttons                                                                                              |
+| KPI and legend card      | At most 68px high, bottom left, with the scale bar beside it                                                                      |
+| Bottom dock              | 44px high, bottom centre                                                                                                          |
+| Map attribution          | Bottom right, below the map controls                                                                                              |
+| Rail to panel gap        | 12px                                                                                                                              |
+| Side panels              | 360px wide by default, 340–380px allowed                                                                                          |
+| Simulation graph panel   | Fills the width left beside the 360px form, 12px gap; the graph closes up its spacing to fit, then pans; text stays at least 12px |
+| Panel and rail top       | 124px from the viewport top; 164px when the 32px wizard pill is showing                                                           |
+| Bottom drawer            | 260–340px high, resizable, 96px from the viewport bottom                                                                          |
+| Floating sheets          | Top at 124px; 16px inset on the other sides                                                                                       |
+| Toasts                   | Top centre, 124px from the viewport top, 384px wide                                                                               |
 
 ### Viewports
 
