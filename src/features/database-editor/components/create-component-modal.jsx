@@ -1,5 +1,4 @@
 import { Modal, Form, Input, Select } from 'antd';
-import { useState } from 'react';
 import useDatabaseEditorStore from 'features/database-editor/stores/databaseEditorStore';
 
 export const CreateComponentModal = ({

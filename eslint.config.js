@@ -25,6 +25,8 @@ export default [
       '.yarn',
     ],
   },
+  // ESLint only picks up .js files by default when given a directory.
+  { files: ['**/*.{js,jsx}'] },
   js.configs.recommended,
   react.configs.flat.recommended,
   reactHooks.configs.flat['recommended-latest'],

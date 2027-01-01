@@ -84,13 +84,14 @@ const ArchetypeLockToggle = ({
       title: 'Unlock the archetype-derived tables?',
       content: (
         <>
-          CEA will stop keeping <JoinedList items={regeneratedItems} /> consistent
-          with each building’s archetype. You become responsible for the values you
-          change, and CEA will mark the archetype cells in the zone table once they
-          no longer match.
+          CEA will stop keeping <JoinedList items={regeneratedItems} />{' '}
+          consistent with each building’s archetype. You become responsible for
+          the values you change, and CEA will mark the archetype cells in the
+          zone table once they no longer match.
         </>
       ),
-      okText: 'UNLOCK', okButtonProps: { danger: true },
+      okText: 'UNLOCK',
+      okButtonProps: { danger: true },
       cancelText: 'Cancel',
       onOk: () => apply(false),
     });
@@ -105,11 +106,12 @@ const ArchetypeLockToggle = ({
           <p style={{ marginTop: 0 }}>
             CEA will regenerate <JoinedList items={regeneratedItems} bold />
             {buildingCount ? ` for all ${buildingCount} buildings` : ''} from
-            their archetypes (i.e. const_type, use_type and ratios) using Archetype Mapper.
+            their archetypes (i.e. const_type, use_type and ratios) using
+            Archetype Mapper.
           </p>
           <p style={{ marginBottom: 0 }}>
-            Any custom edits you made to those tables will be lost. This cannot be
-            undone.
+            Any custom edits you made to those tables will be lost. This cannot
+            be undone.
           </p>
         </>
       ),
