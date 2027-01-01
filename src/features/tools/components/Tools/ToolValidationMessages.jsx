@@ -41,6 +41,8 @@ export const ToolValidationMessages = ({
         onToolSelected={onToolSelected}
         loading={isChecking}
         scriptSuggestions={scriptSuggestions}
+        // MissingInputs already has a retry button
+        onRecheck={missingInputs ? undefined : onRecheck}
       />
     </>
   );
