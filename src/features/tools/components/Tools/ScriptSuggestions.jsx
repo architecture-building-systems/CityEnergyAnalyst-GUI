@@ -1,12 +1,25 @@
 import { LoadingOutlined } from '@ant-design/icons';
-import { Alert } from 'antd';
+import { Alert, Button } from 'antd';
 import { useEffect, useState } from 'react';
-import { ExternalLinkIcon } from 'assets/icons';
+import { ExternalLinkIcon, RefreshIcon } from 'assets/icons';
+
+/** Files that users can add to the scenario instead of running the script. */
+const ProvideFiles = ({ paths }) => {
+  if (!paths?.length) return null;
+
+  return (
+    <div style={{ overflowWrap: 'anywhere' }}>
+      or add{' '}
+      {paths.length === 1 ? paths[0] : `the ${paths.length} missing files`}
+    </div>
+  );
+};
 
 export const ScriptSuggestions = ({
   onToolSelected,
   loading,
   scriptSuggestions,
+  onRecheck,
 }) => {
   const [showLoading, setShowLoading] = useState(false);
 
@@ -38,30 +51,32 @@ export const ScriptSuggestions = ({
         description={
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <b>Missing required inputs detected.</b>
-            <div>Run the following scripts to create the missing inputs:</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {scriptSuggestions.map(({ label, name }) => {
-                return (
-                  <div
-                    key={name}
-                    style={{ marginLeft: 8, display: 'flex', gap: 8 }}
+            <div>Run the following scripts in order:</div>
+            <ol style={{ margin: 0, paddingLeft: 24 }}>
+              {scriptSuggestions.map(({ label, name, missing_files }) => (
+                <li key={name} style={{ marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    className="cea-tool-suggestions-button"
+                    onClick={() => onToolSelected?.(name)}
                   >
-                    <span>-</span>
-                    <button
-                      type="button"
-                      className="cea-tool-suggestions-button"
-                      onClick={() => onToolSelected?.(name)}
-                    >
-                      <b style={{ flex: 1 }}>{label}</b>
-                      <ExternalLinkIcon />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                    <b style={{ flex: 1 }}>{label}</b>
+                    <ExternalLinkIcon />
+                  </button>
+                  <ProvideFiles paths={missing_files} />
+                </li>
+              ))}
+            </ol>
           </div>
         }
         type="info"
+        action={
+          onRecheck ? (
+            <Button icon={<RefreshIcon />} onClick={onRecheck}>
+              Retry
+            </Button>
+          ) : null
+        }
         showIcon
       />
     </div>
