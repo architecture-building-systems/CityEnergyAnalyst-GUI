@@ -1,0 +1,85 @@
+name: Bug Report
+description: Report a problem with the CEA interface
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this issue! Use this form for problems with the interface, such as the map, forms, plots, or installing and starting the app.
+        If a simulation fails or its results look wrong, please [report it in the main CEA repository](https://github.com/architecture-building-systems/CityEnergyAnalyst/issues/new/choose). If you are not sure, report it here.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem, and what you expected to happen instead
+      placeholder: |
+        Example: "My new thermal network is missing from the network list in the 3D view"
+    validations:
+      required: true
+
+  - type: textarea
+    id: how-to-reproduce
+    attributes:
+      label: How can we reproduce this?
+      description: What steps did you take before seeing this problem?
+      placeholder: |
+        1. I opened a scenario
+        2. I ran Thermal Network for district heating
+        3. I opened the network map layer and saw this message: ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: app-type
+    attributes:
+      label: How do you use CEA?
+      options:
+        - Desktop app
+        - Web version in a browser
+        - Development setup (run from source)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+
+  - type: input
+    id: cea-version
+    attributes:
+      label: CEA Version
+      description: Shown in the status bar at the bottom of the app. If the app does not start, give the version you installed.
+      placeholder: e.g., 4.0.0-beta.9
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser (web version only)
+      placeholder: e.g., Firefox 145
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and error messages (optional)
+      description: |
+        If the desktop app does not start, select "Show logs" in the error window. In a browser, open the developer tools and copy any errors from the Console tab.
+        Remove anything private, such as names in folder paths, before posting.
+      render: text
+
+  - type: textarea
+    id: additional-info
+    attributes:
+      label: Additional information (optional)
+      description: Screenshots, or anything else that might help
+      placeholder: You can drag and drop images here
