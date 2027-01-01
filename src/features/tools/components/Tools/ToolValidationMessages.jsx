@@ -1,5 +1,6 @@
 import { Alert } from 'antd';
 import { ToolError } from './ToolError';
+import { MissingInputs } from './MissingInputs';
 import { ScriptSuggestions } from './ScriptSuggestions';
 
 export const ToolValidationMessages = ({
@@ -10,11 +11,14 @@ export const ToolValidationMessages = ({
   isChecking,
   onToolSelected,
 }) => {
+  const scriptSuggestions = inputError?.script_suggestions;
+  const missingInputs = inputError?.missing_inputs;
+
   return (
     <>
       <ToolError error={toolError} onRecheck={onRecheck} />
 
-      {inputError != null && !inputError?.script_suggestions && (
+      {inputError != null && !scriptSuggestions && !missingInputs && (
         <ToolError
           title="Unable to check inputs"
           error={inputError}
@@ -31,10 +35,12 @@ export const ToolValidationMessages = ({
         />
       )}
 
+      <MissingInputs missingInputs={missingInputs} onRecheck={onRecheck} />
+
       <ScriptSuggestions
         onToolSelected={onToolSelected}
         loading={isChecking}
-        scriptSuggestions={inputError?.script_suggestions}
+        scriptSuggestions={scriptSuggestions}
       />
     </>
   );
