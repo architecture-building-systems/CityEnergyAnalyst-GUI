@@ -59,3 +59,7 @@ For web version
 # bundles source code and creates the web files in the `dist` folder
 yarn build
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report issues and open pull requests.
