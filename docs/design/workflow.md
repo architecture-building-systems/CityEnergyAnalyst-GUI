@@ -22,6 +22,41 @@ The stepper runs `1. Create & Edit` › `2. Simulate` › `3. Visualise & Analys
 - A simulated scenario can still be edited in Step 1.
 - Saving warns which results will become outdated and offers **Duplicate scenario first**.
 - Affected outputs show `Stale · Re-run` in Steps 2 and 3.
+- A result is stale when any of these changed after it was made:
+  - a Step 1 input it uses
+  - its own saved settings, except those that cannot affect results, such as the number of CPUs
+  - a result it was built from, because that was re-run or is itself stale
+- The backend works this out before each run decides which steps to skip, so a run never reuses a stale result.
+
+## Simulation plan
+
+Step 2 opens on a list of stages in running order, not a toolbar of equal icons. The list collapses to an icon rail, where each stage has a status icon and a tooltip. A `List | Graph` switch shows the same plan as connected nodes.
+
+- **Stages:** Solar Radiation Analysis, Energy Demand Forecasting, Renewable Energy Potentials (optional), Thermal Network Design (optional), Life Cycle Analysis, Supply System Optimisation. Utilities sit below the list, outside the sequence.
+- **Status:** each script shows `Ready`, `Needs 2 steps`, `Queued`, `Running`, `Done`, `Failed`, `Skipped` or `Stale`.
+- **Stage status:** a stage shows the first of these that any of its scripts has: `Failed`, `Running`, `Queued`, `Stale`, `Skipped`, `Ready`, `Needs n steps`, `Done`. It is therefore `Done` only when all its scripts are. The tooltip counts each status, such as `1 failed, 2 done`.
+- **Order comes from the inputs each script declares**, not from its position in the list. Demand needs radiation and occupancy, but not renewable potentials.
+
+### Graph view
+
+- `List` is the default. `Graph` is for seeing dependencies and following a run.
+- One node per script, with work flowing left to right. Nodes show the same statuses as the list.
+- Selecting a node highlights everything it needs and opens the same form as the list. Switching views keeps the selection.
+- Solid lines are required inputs and dashed lines are optional inputs.
+- Read-only: users cannot add, remove or reconnect nodes. The backend supplies the nodes and connections for both views.
+- Several nodes can show `Running` at once when steps run in parallel.
+
+### Runs
+
+- Choosing a script shows every step its run needs. One button runs them all in order (`Run 3 steps`). Prerequisites that are done and not stale are skipped. The chosen script always runs, even if it is already `Done`.
+- To check results before continuing, run a prerequisite on its own first. Later runs skip it if it is `Done` and not stale.
+- `Settings` opens a prerequisite's form, with `Return to Load Modelling` to go back. Settings for every step are fixed when the run starts.
+- Optional inputs, such as photovoltaic potentials for District Supply System, are offered as checkboxes and add their own steps to the run.
+- Each step keeps its own status and log.
+- If a step fails, only the steps that depend on it are skipped. Independent steps still run, and finished steps stay `Done`. A failed optional input also blocks the step it was added for, because the user asked for it to be included.
+- If the user stops the run, running steps are cancelled and no more steps start.
+- Step 1 stays locked until the whole run ends, including between steps.
+- If a Step 1 input is missing, the run cannot start. The form names the input and links to Step 1.
 
 ## Moving between steps
 
