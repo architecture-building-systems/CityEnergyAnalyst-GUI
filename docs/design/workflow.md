@@ -25,7 +25,7 @@ The stepper runs `1. Create & Edit` › `2. Simulate` › `3. Visualise & Analys
 
 ## Simulation plan
 
-Step 2 opens on a list of stages in running order, not a toolbar of equal icons. The list collapses to an icon rail with status dots. A `List | Graph` switch shows the same plan as connected nodes.
+Step 2 opens on a list of stages in running order, not a toolbar of equal icons. The list collapses to an icon rail, where each stage has a status icon and a tooltip naming its status. A `List | Graph` switch shows the same plan as connected nodes.
 
 - **Stages:** Solar Radiation Analysis, Energy Demand Forecasting, Renewable Energy Potentials (optional), Thermal Network Design (optional), Life Cycle Analysis, Supply System Optimisation. Utilities sit below the list, outside the sequence.
 - **Status:** each script shows `Ready`, `Needs 2 steps`, `Queued`, `Running`, `Done`, `Failed`, `Skipped` or `Stale`.
@@ -43,7 +43,7 @@ Step 2 opens on a list of stages in running order, not a toolbar of equal icons.
 ### Runs
 
 - Choosing a script shows every step its run needs. One button runs them all in order (`Run 3 steps`). Prerequisites that are done and not stale are skipped. The chosen script always runs, even if it is already `Done`.
-- To check results before continuing, run a prerequisite on its own first. Later runs skip it unless it is stale.
+- To check results before continuing, run a prerequisite on its own first. Later runs skip it if it is `Done` and not stale.
 - `Settings` opens a prerequisite's form, with `Return to Load Modelling` to go back. Settings for every step are fixed when the run starts.
 - Optional inputs, such as photovoltaic potentials for District Supply System, are offered as checkboxes and add their own steps to the run.
 - Each step keeps its own status and log.

@@ -322,6 +322,8 @@ A solid `mark-info` topology edge means synced. Selection, hover and row states 
 | Warning                    | `alert` surface, `foreground` text | `mark-warning`       |
 | Error, job failed          | `alert`                            | `cea-red`            |
 
+Some statuses share a colour, so where the label is hidden (the collapsed simulation plan), each one keeps its own lucide icon: Ready `circle`, Needs other steps `circle-dashed`, Queued `clock`, Running `loader-circle` (spinning), Done `circle-check`, Failed `circle-x`, Skipped `circle-slash`, Stale `rotate-ccw-clock`.
+
 ## Typography
 
 - **Red Hat Text:** headings and KPI figures.
