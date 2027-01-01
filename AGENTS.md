@@ -24,7 +24,7 @@ Imports resolve from `src/` (e.g. `import { apiClient } from 'lib/api/axios'`).
 
 - `yarn dev` - web version (needs a running backend); `yarn electron:dev` - desktop version
 - `yarn test` - all tests; `yarn vitest run <path>` - some of them
-- `yarn eslint ./src --quiet` - lint, including Prettier formatting; `yarn lint:fix` also fixes
+- `yarn lint` - lint, including Prettier formatting; `yarn lint:fix` also fixes
 - `yarn build` - web build; `yarn build-electron` - desktop bundles without packaging
 
 Use `yarn`, not `npm`. Change `yarn.lock` only with an intended dependency change.

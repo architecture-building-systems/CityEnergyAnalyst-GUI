@@ -10,7 +10,7 @@
      what happens with a backend that does not have it. Note any other breaking change, or write "None". -->
 
 ## Testing
-<!-- State the exact commands run and their results (e.g. `yarn test`, `yarn eslint ./src --quiet`, `yarn build`).
+<!-- State the exact commands run and their results (e.g. `yarn test`, `yarn lint`, `yarn build`).
      Say whether you tried it in the running app (web, desktop or both), and list steps to check it by hand. -->
 
 ## AI use

@@ -20,7 +20,7 @@ Thanks for taking the time to contribute! This guide covers the interface. Simul
 4. **Run the checks** before opening a PR:
    ```bash
    yarn test
-   yarn eslint ./src --quiet
+   yarn lint
    yarn build
    ```
    `yarn lint:fix` fixes formatting and some lint errors. Review what it changed before committing.
