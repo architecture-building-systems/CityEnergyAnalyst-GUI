@@ -1,376 +1,70 @@
-# Database Editor - Claude Code Guide
+# Database Editor
 
-> **Backend Data Format:** See [DATA_FORMAT.md](./DATA_FORMAT.md) for detailed explanation of the JSON response structure from `/inputs/databases` endpoint.
+Edits a scenario's database tables in the browser and saves them together. See [DATA_FORMAT.md](./DATA_FORMAT.md) for the JSON returned by `/inputs/databases`, with example `dataKey`s.
 
-## CRITICAL RULES - Read First
+- `stores/databaseEditorStore.js` - data, schema, change tracking, and every read and write
+- `components/dataset/table-dataset.jsx` - `TableGroupDataset` (one table per component) and `TableDataset` (one table with its row buttons)
 
-When working with the database editor, you MUST follow these invariants:
+## Nested tables
 
-1. **Nested structures require special handling** - USE types (`ARCHETYPES > USE`) and CONVERSION components (`COMPONENTS > CONVERSION`) store arrays nested under component names
-2. **Use position-based deletion for nested structures** - Rows share the same index value, so use array position (0, 1, 2) instead
-3. **Always deep clone Zustand state** - Use `structuredClone(data)`, never `{...data}`
-4. **Tabulator requires arrays** - Passing objects causes "data.slice is not a function" error
-5. **getNestedValue lowercases keys** - Extract component names before using this helper
-6. **Schema may be undefined** - For nested component dataKeys, infer structure from existing data
+Tables under `ARCHETYPES > USE` and `COMPONENTS > CONVERSION` are nested: the last element of `dataKey` names a component (`ACH1`, `OFFICE`), often holding an array of rows. Most store and row bugs come from treating them like regular tables.
 
----
+### DO: Split off the component name before looking up data
 
-## When Modifying Store Operations
-
-### Pattern: Nested Structure Detection & Handling
-
-**Use this pattern in ALL store operations (add/update/delete):**
+`getNestedValue` lowercases keys, but component names are case-sensitive:
 
 ```javascript
-// STEP 1: Detect nested structure and extract component name
 let _dataKey = dataKey;
 let _index;
-
 if (
   arrayStartsWith(_dataKey, ['ARCHETYPES', 'USE']) ||
   arrayStartsWith(_dataKey, ['COMPONENTS', 'CONVERSION'])
 ) {
-  _dataKey = dataKey.slice(0, -1); // Remove last element
-  _index = dataKey[dataKey.length - 1]; // Save component name (case-sensitive!)
+  _dataKey = dataKey.slice(0, -1);
+  _index = dataKey[dataKey.length - 1];
 }
-
-// STEP 2: Get parent table
 const table = getNestedValue(state.data, _dataKey);
-
-// STEP 3: Use Immer to update
-const newData = produce(state.data, (draft) => {
-  const draftTable = getNestedValue(draft, _dataKey);
-
-  // STEP 4: Access nested array via component name
-  let targetArray = draftTable;
-  if (_index !== undefined && draftTable?.[_index]) {
-    targetArray = draftTable[_index]; // NOW working with the component's array
-  }
-
-  // STEP 5: Operate on targetArray
-  // ...
-});
+const rows = _index !== undefined ? table?.[_index] : table;
 ```
 
-**Why this pattern:**
+Every store action that changes rows needs this.
 
-- Component names like `ACH1`, `OFFICE` are case-sensitive
-- `getNestedValue()` lowercases keys, so we must extract and use `_index` separately
-- Nested arrays need explicit access via `draftTable[_index]`
+### DO: Identify nested rows by position
 
-## When Adding Row Operations
+Rows of one component share the same `code`, so an index value matches all of them.
 
-### Position-Based vs Index-Based Deletion
+- **Delete:** pass `row.getPosition()` numbers for nested tables and index values for regular ones. `deleteDatabaseRows` treats all-number input as positions.
+- **Edit:** pass `position` as the last argument of `updateDatabaseData`.
 
-**For nested structures, use positions (numbers). For regular tables, use index values (strings).**
+### DO: Handle a missing schema
 
-```javascript
-// In delete-row-button.jsx or similar
-const isNestedStructure =
-  (dataKey.length >= 3 &&
-    dataKey[0] === 'ARCHETYPES' &&
-    dataKey[1] === 'USE') ||
-  (dataKey.length >= 4 &&
-    dataKey[0] === 'COMPONENTS' &&
-    dataKey[1] === 'CONVERSION');
+A nested `dataKey` often has no schema of its own. `TableGroupDataset` reads it once for the parent and passes it down. Where it can still be undefined, take the columns from the first row, as `AddRowButton` does.
 
-const rowIndices = isNestedStructure
-  ? selectedRows.map((row) => row.getPosition()) // Numbers: 0, 1, 2
-  : selectedRows.map((row) => row.getData()[index]); // Strings: 'ROW1', 'ROW2'
-```
+## Changing data
 
-**Why:** In nested structures, all rows have the same index value (e.g., all ACH1 rows have `code='ACH1'`). Using positions ensures correct row identification.
+- Update the store with Immer's `produce`, or edit a `structuredClone`. A shallow copy still holds frozen objects and throws "object is not extensible".
+- Give Tabulator an array, and a `structuredClone` of it, because it mutates its data. An object causes "data.slice is not a function".
+- `addDatabaseRow` inserts at the top, so new rows are visible without scrolling. Row order is also the order in the saved CSV.
 
-### In Store: Detecting Position-Based Deletion
+### DO: Record every change with the full `dataKey`
 
-```javascript
-// In deleteDatabaseRows
-const usingPositions = rowIndices.every((idx) => typeof idx === 'number');
-
-if (usingPositions) {
-  // Delete by position - sort descending to avoid index shifting
-  const sortedPositions = Array.from(rowIndices).sort((a, b) => b - a);
-  for (const position of sortedPositions) {
-    targetArray.splice(position, 1);
-  }
-} else {
-  // Delete by index column value - iterate backwards
-  for (let i = targetArray.length - 1; i >= 0; i--) {
-    if (indicesToDelete.has(targetArray[i][indexCol])) {
-      targetArray.splice(i, 1);
-    }
-  }
-}
-```
-
----
-
-## When Working with Schema
-
-### Schema May Be Undefined
-
-For nested component dataKeys like `['COMPONENTS', 'CONVERSION', 'absorption_chillers', 'ACH1']`, schema is often undefined because it's stored at parent level.
-
-**Pattern: Fallback to Data Inference**
-
-```javascript
-let columns = [];
-
-if (schema?.columns) {
-  // Use schema if available
-  columns = Object.keys(schema.columns);
-} else {
-  // Infer from existing data
-  const firstRow = Array.isArray(data) ? data[0] : Object.values(data)[0];
-  if (firstRow && typeof firstRow === 'object') {
-    columns = Object.keys(firstRow);
-  }
-}
-
-// Initialize row with appropriate defaults
-columns.forEach((col) => {
-  if (schema?.columns?.[col]) {
-    const type = schema.columns[col].type;
-    newRow[col] = type === 'float' || type === 'int' ? 0 : '';
-  } else {
-    // Infer type from sample data
-    const sampleValue = firstRow?.[col];
-    newRow[col] = typeof sampleValue === 'number' ? 0 : '';
-  }
-});
-```
-
----
-
-## Data Structure Reference
-
-### Regular Tables
-
-```javascript
-// Array
-data = [
-  { code: 'ROW1', value: 10 },
-  { code: 'ROW2', value: 20 },
-];
-
-// Object
-data = {
-  ROW1: { value: 10 },
-  ROW2: { value: 20 },
-};
-```
-
-### Nested: USE Types
-
-```javascript
-dataKey: ['ARCHETYPES', 'USE', 'schedules', '_library', 'OFFICE'];
-
-structure: archetypes.use.schedules._library = {
-  OFFICE: [
-    /* array of rows */
-  ],
-  RETAIL: [
-    /* array of rows */
-  ],
-};
-```
-
-### Nested: CONVERSION Components
-
-```javascript
-dataKey: ['COMPONENTS', 'CONVERSION', 'absorption_chillers', 'ACH1']
-
-structure:
-components.conversion.absorption_chillers = {
-  ACH1: [
-    { code: 'ACH1', type: 'single', ... },
-    { code: 'ACH1', type: 'double', ... }  // Same code!
-  ],
-  ACH2: [/* array of rows */]
-}
-```
-
----
-
-## Change Tracking
-
-### Action Types
-
-Always include `action` property in changes:
-
-- `'update'` - Field edited
-- `'create'` - New row/component added
-- `'duplicate'` - Row duplicated
-- `'delete'` - Row/component deleted
-
-### Change Object Structure
+Include the component name, or the changes list cannot show it:
 
 ```javascript
 {
-  action: 'update',
+  action: 'update', // or 'create', 'duplicate', 'delete'
   dataKey: ['COMPONENTS', 'CONVERSION', 'absorption_chillers', 'ACH1'],
-  index: 'ACH1',        // For regular: string value
-  // OR
-  index: 'position_0',  // For nested: 'position_' prefix + number
+  index: 0, // row position if nested ('position_0' when deleting), else index value
   field: 'type',
   oldValue: 'single',
   value: 'double',
-  displayInfo: { hour: 'Weekday_12' }  // Optional metadata
 }
 ```
 
-### Critical: Always Use Full DataKey
+## Cells that are not editable
 
-```javascript
-// ❌ WRONG - Changes list won't show component name
-useDatabaseEditorStore.setState({
-  changes: [
-    ...state.changes,
-    {
-      dataKey: ['COMPONENTS', 'CONVERSION', 'absorption_chillers'],
-      // ...
-    },
-  ],
-});
+- **Index column:** only rows added since the last save can be renamed, through `renameDatabaseRowIndex`. Other tables may refer to saved names.
+- **Derived envelope columns:** locked while the row has material layers, because the backend calculates them on save. `DERIVED_ENVELOPE_COLUMNS` mirrors the backend's list.
+- **Demo mode:** everything is read-only. Set `editable` on each column, since this Tabulator version has no option for the whole table.
 
-// ✅ CORRECT - Include component name
-useDatabaseEditorStore.setState({
-  changes: [
-    ...state.changes,
-    {
-      dataKey: ['COMPONENTS', 'CONVERSION', 'absorption_chillers', 'ACH1'],
-      // ...
-    },
-  ],
-});
-```
-
----
-
-## Component Patterns
-
-### TableGroupDataset Pattern
-
-Renders multiple components (e.g., ACH1, ACH2, ACH3):
-
-- Fetches schema ONCE at parent level: `useDatabaseSchema(dataKey)`
-- Maps over component keys: `Object.keys(data).map(key => ...)`
-- Passes full dataKey to child: `dataKey={[...dataKey, key]}`
-
-### TableDataset Pattern
-
-Renders single table:
-
-- May receive `schema` as prop (could be undefined)
-- When `enableRowSelection={true}`, shows Add/Duplicate/Delete buttons
-- Renders EntityDetails (editable common properties)
-- Renders EntityDataTable (Tabulator instance)
-
-### EntityDetails Pattern
-
-Shows common columns (description, type, currency, etc.):
-
-- Reads from `data[0]` (first row)
-- Edit button opens modal form
-- Updates ALL rows on save
-- Each field change creates separate update in changes
-
----
-
-## Tabulator Requirements
-
-### Must Receive Array
-
-```javascript
-// ❌ WRONG - Object will cause error
-<EntityDataTable data={draftTable} />  // draftTable = { ACH1: [...], ACH2: [...] }
-
-// ✅ CORRECT - Access nested array
-<EntityDataTable data={draftTable[componentName]} />  // componentName = 'ACH1'
-```
-
-### Cell Edit Handling
-
-```javascript
-cellEdited: (cell) => {
-  const field = cell.getField();
-  const value = cell.getValue();
-  const index = cell.getRow().getIndex(); // Row identifier (string or number)
-  const position = cell.getRow().getPosition(); // Numeric position (0, 1, 2...)
-  const oldValue = cell.getOldValue();
-
-  // For nested structures, pass position
-  updateDatabaseData(
-    dataKey,
-    index,
-    field,
-    oldValue,
-    value,
-    undefined,
-    position,
-  );
-};
-```
-
----
-
-## File Locations
-
-**Documentation:**
-
-- `DATA_FORMAT.md` - Backend JSON response structure and examples
-
-**Store:** `src/features/database-editor/stores/databaseEditorStore.js`
-
-- `updateDatabaseData`
-- `addDatabaseRow` - inserts at the **top** (unshift / object-key rebuild), so new and
-  duplicated rows are visible without scrolling. Row order is also the CSV write order.
-- `deleteDatabaseRows`
-
-**Main Component:** `src/features/database-editor/components/dataset/table-dataset.jsx`
-
-- `TableGroupDataset`
-- `TableDataset`
-- `EntityDetails`
-- `EntityDataTable`
-
-**Row Actions:**
-
-- `src/features/database-editor/components/add-row-button.jsx`
-- `src/features/database-editor/components/delete-row-button.jsx`
-- `src/features/database-editor/components/duplicate-row-button.jsx`
-
-**Changes:** `src/features/database-editor/components/changes-list.jsx`
-
----
-
-## Common Errors & Solutions
-
-### "data.slice is not a function"
-
-**Cause:** Tabulator received object instead of array
-**Solution:** Access nested array via `draftTable[_index]`
-
-### All rows deleted instead of selected row
-
-**Cause:** Using index value when rows share same index
-**Solution:** Use position-based deletion for nested structures
-
-### "Cannot add property, object is not extensible"
-
-**Cause:** Shallow copy of frozen state
-**Solution:** Use `structuredClone(data)`
-
-### Component name lost in changes
-
-**Cause:** dataKey missing component name
-**Solution:** Use full dataKey including last element
-
-### Schema undefined error
-
-**Cause:** Schema not available at nested component level
-**Solution:** Infer structure from existing data as fallback
-
----
-
-**Last Updated:** 2025-12-18
+Tabulator reads column definitions once, when the table is created. Read changing state inside the callback with `useDatabaseEditorStore.getState()`.
