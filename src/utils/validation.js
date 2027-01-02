@@ -122,7 +122,9 @@ export const normaliseIndexName = (value) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9_-]+/g, '_')
-    .replace(/^[_-]+|[_-]+$/g, '');
+    // Keep first to last alphanumeric, trimming `_` and `-` from both ends. Anchoring a
+    // trailing `[_-]+$` instead backtracks quadratically on long runs.
+    .match(/[A-Za-z0-9](?:.*[A-Za-z0-9])?/)?.[0] ?? '';
 
 /**
  * Distinct characters `normaliseIndexName` would discard entirely, as a string; empty when

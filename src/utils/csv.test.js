@@ -80,7 +80,9 @@ describe('readCsvHeaderColumns', () => {
   });
 
   it('resolves a semicolon-delimited file instead of one garbled column', async () => {
-    const file = makeFile('Datetime (UTC);Carbon intensity\n2026-01-01T00:00Z;123\n');
+    const file = makeFile(
+      'Datetime (UTC);Carbon intensity\n2026-01-01T00:00Z;123\n',
+    );
     await expect(readCsvHeaderColumns(file)).resolves.toEqual([
       'Datetime (UTC)',
       'Carbon intensity',

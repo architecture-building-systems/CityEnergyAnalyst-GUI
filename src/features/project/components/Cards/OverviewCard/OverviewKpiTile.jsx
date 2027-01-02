@@ -112,9 +112,7 @@ const OverviewKpiTile = ({
         <span style={available ? valueStyle : valueDimStyle}>
           {showSkeleton ? '\u00A0' : valueText}
         </span>
-        <span style={unitStyle}>
-          {showSkeleton ? '\u00A0' : shown.unit}
-        </span>
+        <span style={unitStyle}>{showSkeleton ? '\u00A0' : shown.unit}</span>
       </div>
     </div>
   );

@@ -1,13 +1,5 @@
 import { useState } from 'react';
-import {
-  Button,
-  Select,
-  Checkbox,
-  Typography,
-  Card,
-  message,
-  Input,
-} from 'antd';
+import { Button, Select, Typography, Card, message, Input } from 'antd';
 import CeaLogoSVG from 'assets/cea-logo.svg';
 import { authClient } from 'lib/api/axios';
 import routes from 'constants/routes.json';

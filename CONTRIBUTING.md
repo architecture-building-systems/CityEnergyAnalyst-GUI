@@ -18,12 +18,17 @@ Thanks for taking the time to contribute! This guide covers the interface. Simul
 2. **Never commit secrets** or build output.
 3. **Change `yarn.lock` only** when you mean to change a dependency.
 4. **Run the checks** before opening a PR:
+
    ```bash
    yarn test
-   yarn eslint ./src --quiet
+   yarn lint
    yarn build
    ```
+
    `yarn lint:fix` fixes formatting and some lint errors. Review what it changed before committing.
+
+   Lint errors from before the check existed are listed in `eslint-suppressions.json`, so only new ones fail. If you fix a listed error, run `yarn lint --prune-suppressions` and commit the updated file.
+
 5. **Try the change in the running app.** The same code runs on the web and on the desktop, so check both if it touches files, sign-in or anything in `electron/`.
 
 For general advice on commits and keeping a branch up to date, see [core's contributing guide](https://github.com/architecture-building-systems/CityEnergyAnalyst/blob/master/CONTRIBUTING.md#making-a-change).
