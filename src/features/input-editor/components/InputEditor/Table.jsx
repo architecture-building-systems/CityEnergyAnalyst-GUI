@@ -1,5 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { setDataPreservingScroll } from 'utils/tabulator';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  getBoundError,
+  getColumnPropsFromDataType,
+  setDataPreservingScroll,
+} from 'utils/tabulator';
 import { Alert, message, Tooltip } from 'antd';
 import Tabulator from 'tabulator-tables';
 import 'tabulator-tables/dist/css/tabulator.min.css';
@@ -20,7 +24,6 @@ import {
 } from 'features/input-editor/stores/inputEditorStore';
 import ErrorBoundary from 'utils/ReportingErrorBoundary';
 import { TableButtons } from 'features/input-editor/components/table-selection-buttons';
-import { getBoundError, getColumnPropsFromDataType } from 'utils/tabulator';
 import { ZONE_DRIFT_COMPUTED } from 'features/input-editor/hooks/useArchetypeDrift';
 
 /** A stable string key for a `useArchetypeDrift` result slice (`{ [building]: true | Map }`),
@@ -50,7 +53,11 @@ const Table = ({
   rowsWithoutGeometry = [],
   onFitHeightChange,
 }) => {
-  const tabulator = useRef(null);
+  const [tabulatorInstance, setTabulatorInstance] = useState(null);
+  const tabulator = useMemo(
+    () => ({ current: tabulatorInstance }),
+    [tabulatorInstance],
+  );
 
   const selected = useSelected();
   const setSelected = useSetSelectedFromTable();
@@ -114,7 +121,6 @@ const Table = ({
       <div style={{ minHeight: 0, flex: 1 }}>
         <ErrorBoundary>
           <TableEditor
-            tabulator={tabulator}
             tab={tab}
             selected={selected}
             tables={tables}
@@ -124,6 +130,7 @@ const Table = ({
             driftedCells={driftedCells}
             rowsWithoutGeometry={rowsWithoutGeometry}
             onFitHeightChange={onFitHeightChange}
+            onTabulatorReady={setTabulatorInstance}
           />
         </ErrorBoundary>
       </div>
@@ -134,7 +141,6 @@ const Table = ({
 const TableEditor = ({
   tab,
   selected,
-  tabulator,
   tables,
   columns,
   readOnly = false,
@@ -142,6 +148,7 @@ const TableEditor = ({
   driftedCells = {},
   rowsWithoutGeometry = [],
   onFitHeightChange,
+  onTabulatorReady,
 }) => {
   const updateInputData = useUpdateInputs();
   const [data, columnDef] = useTableData(
@@ -152,6 +159,7 @@ const TableEditor = ({
     driftedColumns,
   );
   const divRef = useRef(null);
+  const tabulatorRef = useRef(null);
   const tableRef = useRef(tab);
   // Marks the store update this table is about to cause, so the sync effect can skip it.
   const editedHereRef = useRef(false);
@@ -159,11 +167,29 @@ const TableEditor = ({
   // A ref means the highlight tracks the current data without tearing the table down.
   const rowsWithoutGeometryRef = useRef(rowsWithoutGeometry);
   const driftedCellsRef = useRef(driftedCells);
+  const selectedRef = useRef(selected);
+  const updateInputDataRef = useRef(updateInputData);
   const columnDescriptionRef = useRef();
   // Latest reported measurement, so an unchanged render doesn't push state to the parent.
   const fitHeightRef = useRef(null);
   const onFitHeightChangeRef = useRef(onFitHeightChange);
-  onFitHeightChangeRef.current = onFitHeightChange;
+  const onTabulatorReadyRef = useRef(onTabulatorReady);
+
+  useEffect(() => {
+    onFitHeightChangeRef.current = onFitHeightChange;
+  }, [onFitHeightChange]);
+
+  useEffect(() => {
+    onTabulatorReadyRef.current = onTabulatorReady;
+  }, [onTabulatorReady]);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
+
+  useEffect(() => {
+    updateInputDataRef.current = updateInputData;
+  }, [updateInputData]);
 
   // Raw measurements for the parent to size its card from -- how many rows to actually show is
   // its policy, not the table's. Rows are uniform, so one measured row scales; virtual scrolling
@@ -173,9 +199,9 @@ const TableEditor = ({
   // `container` is reported alongside so the parent can derive its own chrome height
   // (card - container) without measuring anything inside the table. That difference does not
   // change when the card resizes, which is what keeps the fit from oscillating.
-  const reportFitHeight = () => {
+  const reportFitHeight = useCallback(() => {
     const el = divRef.current;
-    const table = tabulator.current;
+    const table = tabulatorRef.current;
     if (!el || !table) return;
 
     const header = el.querySelector('.tabulator-header');
@@ -200,7 +226,7 @@ const TableEditor = ({
     }
     fitHeightRef.current = next;
     onFitHeightChangeRef.current?.(next);
-  };
+  }, []);
 
   useEffect(() => {
     const el = divRef.current;
@@ -221,11 +247,12 @@ const TableEditor = ({
       if (frame !== null) cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, []);
+  }, [reportFitHeight]);
 
   useEffect(() => {
-    const filtered = tabulator.current && tabulator.current.getFilters().length;
-    tabulator.current = new Tabulator(divRef.current, {
+    const filtered =
+      tabulatorRef.current && tabulatorRef.current.getFilters().length;
+    const instance = new Tabulator(divRef.current, {
       data: [],
       index: INDEX_COLUMN,
       columns: [],
@@ -261,7 +288,7 @@ const TableEditor = ({
       },
       cellEdited: (cell) => {
         editedHereRef.current = true;
-        updateInputData(
+        updateInputDataRef.current(
           tableRef.current,
           [cell.getData()[INDEX_COLUMN]],
           [{ property: cell.getField(), value: cell.getValue() }],
@@ -349,35 +376,44 @@ const TableEditor = ({
             : '';
       },
     });
-    filtered && tabulator.current.setFilter(INDEX_COLUMN, 'in', selected);
-  }, []);
+    tabulatorRef.current = instance;
+    onTabulatorReadyRef.current?.(instance);
+    filtered &&
+      tabulatorRef.current.setFilter(INDEX_COLUMN, 'in', selectedRef.current);
+  }, [reportFitHeight]);
 
   // Keep reference of current table name
   useEffect(() => {
     tableRef.current = tab;
-  }, [tab, readOnly, driftedColumns.join(',')]);
+  }, [tab]);
+
+  const currentDriftedCellsKey = driftedCellsKey(driftedCells);
 
   useEffect(() => {
     driftedCellsRef.current = driftedCells;
+  }, [driftedCells]);
+
+  useEffect(() => {
     // Re-run the formatter against the new set; without this the tint survives a re-lock (or a
     // key edit that clears the drift) until the table is rebuilt for some other reason.
-    if (tabulator.current) tabulator.current.redraw(true);
-    // Keyed on a stable serialisation, not the object: a new object (and new Sets inside it) is
-    // built on every render, and `tabulator` is a ref, so neither belongs in the dependency list.
-  }, [driftedCellsKey(driftedCells)]);
+    tabulatorRef.current?.redraw(true);
+  }, [currentDriftedCellsKey]);
+
+  const rowsWithoutGeometryKey = rowsWithoutGeometry.join(',');
 
   useEffect(() => {
     rowsWithoutGeometryRef.current = rowsWithoutGeometry;
-    // Re-run the formatter against the new set; without this the tint survives a fix until
-    // the table is rebuilt for some other reason.
-    if (tabulator.current) tabulator.current.redraw(true);
-    // Keyed on the contents, not the array: a new array is built on every render, and
-    // `tabulator` is a ref, so neither belongs in the dependency list.
-  }, [rowsWithoutGeometry.join(',')]);
+  }, [rowsWithoutGeometry]);
 
   useEffect(() => {
-    if (tabulator.current && columnDef !== null) {
-      tabulator.current.setColumns(columnDef.columns);
+    // Re-run the formatter against the new set; without this the tint survives a fix until
+    // the table is rebuilt for some other reason.
+    tabulatorRef.current?.redraw(true);
+  }, [rowsWithoutGeometryKey]);
+
+  useEffect(() => {
+    if (tabulatorRef.current && columnDef !== null) {
+      tabulatorRef.current.setColumns(columnDef.columns);
       columnDescriptionRef.current = columnDef.description;
 
       // Add tooltips to column headers on column change
@@ -424,18 +460,18 @@ const TableEditor = ({
       editedHereRef.current = false;
       return;
     }
-    if (tabulator.current && data !== null) {
-      setDataPreservingScroll(tabulator.current, data);
-      tabulator.current.selectRow(selected);
+    if (tabulatorRef.current && data !== null) {
+      setDataPreservingScroll(tabulatorRef.current, data);
+      tabulatorRef.current.selectRow(selectedRef.current);
     }
   }, [data]);
 
   useEffect(() => {
-    if (tabulator.current) {
-      tabulator.current.deselectRow();
-      tabulator.current.selectRow(selected);
-      tabulator.current.getFilters().length &&
-        tabulator.current.setFilter(INDEX_COLUMN, 'in', selected);
+    if (tabulatorRef.current) {
+      tabulatorRef.current.deselectRow();
+      tabulatorRef.current.selectRow(selected);
+      tabulatorRef.current.getFilters().length &&
+        tabulatorRef.current.setFilter(INDEX_COLUMN, 'in', selected);
     }
   }, [selected]);
 
@@ -493,135 +529,120 @@ const ScriptSuggestion = ({ tab }) => {
 };
 
 const useTableData = (tab, columns, tables, readOnly, driftedColumns) => {
-  const [data, setData] = useState(null);
-  const [columnDef, setColumnDef] = useState(null);
-
   const setSelected = useSetSelectedFromTable();
 
-  const selectRow = (e, cell) => {
-    const row = cell.getRow();
-    const selectedRows = cell
-      .getTable()
-      .getSelectedData()
-      .map((data) => data[INDEX_COLUMN]);
-    if (e.ctrlKey || e.metaKey) {
-      if (cell.getRow().isSelected())
-        setSelected(selectedRows.filter((name) => name !== row.getIndex()));
-      else setSelected([...selectedRows, row.getIndex()]);
-    } else if (
-      selectedRows.length !== [row.getIndex()].length ||
-      !cell.getRow().isSelected()
-    )
-      setSelected([row.getIndex()]);
-  };
+  const selectRow = useCallback(
+    (e, cell) => {
+      const row = cell.getRow();
+      const selectedRows = cell
+        .getTable()
+        .getSelectedData()
+        .map((data) => data[INDEX_COLUMN]);
+      if (e.ctrlKey || e.metaKey) {
+        if (cell.getRow().isSelected())
+          setSelected(selectedRows.filter((name) => name !== row.getIndex()));
+        else setSelected([...selectedRows, row.getIndex()]);
+      } else if (
+        selectedRows.length !== [row.getIndex()].length ||
+        !cell.getRow().isSelected()
+      )
+        setSelected([row.getIndex()]);
+    },
+    [setSelected],
+  );
 
-  const getData = () =>
-    tables?.[tab]
-      ? Object.keys(tables[tab])
-          .sort()
-          .map((row) => ({
-            [INDEX_COLUMN]: row,
-            ...tables[tab][row],
-          }))
-      : null;
+  const tabColumns = columns?.[tab];
+  const tableRows = tables?.[tab];
+  const driftedColumnsKey = JSON.stringify(driftedColumns);
 
-  useEffect(() => {
-    if (columns[tab] === null) {
-      // Return null values if data does not exist
-      setColumnDef(null);
-      setData(null);
-    } else {
-      const getColumnDef = () => {
-        let _columns = Object.keys(columns[tab]).map((column) => {
-          const columnDef = { title: column, field: column };
+  const columnDef = useMemo(() => {
+    if (tabColumns == null) return null;
 
-          // Handle special cases
-          switch (column.toLowerCase()) {
-            case 'reference':
-              return columnDef;
-            case INDEX_COLUMN.toLowerCase():
-              return { ...columnDef, frozen: true, cellClick: selectRow };
-          }
+    let _columns = Object.keys(tabColumns).map((column) => {
+      const colDef = { title: column, field: column };
 
-          // Hack to allow editing when double clicking
-          columnDef.cellDblClick = () => {};
+      // Handle special cases
+      switch (column.toLowerCase()) {
+        case 'reference':
+          return colDef;
+        case INDEX_COLUMN.toLowerCase():
+          return { ...colDef, frozen: true, cellClick: selectRow };
+      }
 
-          const columnSchema = columns[tab][column];
+      // Hack to allow editing when double clicking
+      colDef.cellDblClick = () => {};
 
-          // Handle columns with choices
-          if (columnSchema?.choices != undefined) {
-            return {
-              ...columnDef,
-              editor: 'select',
-              editorParams: {
-                values: columnSchema.choices,
-                listItemFormatter: (value, label) => {
-                  if (!label) return value;
-                  return `${value} : ${label}`;
-                },
-              },
-            };
-          }
+      const columnSchema = tabColumns[column];
 
-          // Handle regular columns
-          const dataTypeProps = getColumnPropsFromDataType(
-            columnSchema,
-            column,
-          );
-          return {
-            ...columnDef,
-            ...dataTypeProps,
-          };
-        });
+      // Handle columns with choices
+      if (columnSchema?.choices != undefined) {
+        return {
+          ...colDef,
+          editor: 'select',
+          editorParams: {
+            values: columnSchema.choices,
+            listItemFormatter: (value, label) => {
+              if (!label) return value;
+              return `${value} : ${label}`;
+            },
+          },
+        };
+      }
 
-        if (readOnly) {
-          // Drop the editor rather than hiding the tab: the values still need reading. This
-          // is only the affordance -- `save_all_inputs` refuses these tables while locked, so
-          // a stale client cannot write them either.
-          _columns = _columns.map(
-            ({ editor, editorParams, cellDblClick, ...rest }) => ({
-              ...rest,
-              cssClass: [rest.cssClass, 'cea-input-readonly']
+      // Handle regular columns
+      const dataTypeProps = getColumnPropsFromDataType(columnSchema, column);
+      return {
+        ...colDef,
+        ...dataTypeProps,
+      };
+    });
+
+    if (readOnly) {
+      // Drop the editor rather than hiding the tab: the values still need reading. This
+      // is only the affordance -- `save_all_inputs` refuses these tables while locked, so
+      // a stale client cannot write them either.
+      _columns = _columns.map(
+        ({ editor, editorParams, cellDblClick, ...rest }) => ({
+          ...rest,
+          cssClass: [rest.cssClass, 'cea-input-readonly']
+            .filter(Boolean)
+            .join(' '),
+        }),
+      );
+    }
+
+    const parsedDriftedColumns = JSON.parse(driftedColumnsKey);
+    if (parsedDriftedColumns.length) {
+      // The archetype no longer describes the building it labels. Style the cell and say
+      // why on hover -- colour alone carries no meaning for a colour-blind user.
+      const drifted = new Set(parsedDriftedColumns);
+      _columns = _columns.map((definition) =>
+        drifted.has(definition.field)
+          ? {
+              ...definition,
+              cssClass: [definition.cssClass, 'cea-input-archetype-drifted']
                 .filter(Boolean)
                 .join(' '),
-            }),
-          );
-        }
-
-        if (driftedColumns.length) {
-          // The archetype no longer describes the building it labels. Style the cell and say
-          // why on hover -- colour alone carries no meaning for a colour-blind user.
-          const drifted = new Set(driftedColumns);
-          _columns = _columns.map((definition) =>
-            drifted.has(definition.field)
-              ? {
-                  ...definition,
-                  cssClass: [definition.cssClass, 'cea-input-archetype-drifted']
-                    .filter(Boolean)
-                    .join(' '),
-                  tooltip:
-                    'The derived tables no longer match this archetype. ' +
-                    'Re-lock to regenerate them from it.',
-                }
-              : definition,
-          );
-        }
-
-        return { columns: _columns, description: columns[tab] };
-      };
-
-      setColumnDef(getColumnDef());
-      setData(getData());
+              tooltip:
+                'The derived tables no longer match this archetype. ' +
+                'Re-lock to regenerate them from it.',
+            }
+          : definition,
+      );
     }
-    // Keyed on drifted columns' contents, not the array: a new array is built on every
-    // render, and it would otherwise force a rebuild each time.
-  }, [tab, readOnly, driftedColumns.join(',')]);
 
-  useEffect(() => {
-    if (tables[tab] !== null) {
-      setData(getData());
-    }
-  }, [tables[tab]]);
+    return { columns: _columns, description: tabColumns };
+  }, [tabColumns, readOnly, driftedColumnsKey, selectRow]);
+
+  const data = useMemo(() => {
+    if (tabColumns == null || tableRows == null) return null;
+    return Object.keys(tableRows)
+      .sort()
+      .map((row) => ({
+        [INDEX_COLUMN]: row,
+        ...tableRows[row],
+      }));
+  }, [tabColumns, tableRows]);
 
   return [data, columnDef];
 };

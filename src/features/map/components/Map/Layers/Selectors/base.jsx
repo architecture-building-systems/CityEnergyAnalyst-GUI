@@ -15,6 +15,13 @@ import { InputSelector, InputNumberSelector } from './Input';
 // Filters rendered inside the Legend card instead of the parameters panel.
 const LEGEND_FILTERS = new Set(['scale', 'radius']);
 
+const isAllowedChoiceKey = (allowParamKeys, key) => {
+  if (!allowParamKeys) return true;
+  if (typeof allowParamKeys === 'function') return allowParamKeys(key);
+  if (Array.isArray(allowParamKeys)) return allowParamKeys.includes(key);
+  return true;
+};
+
 /**
  * @param allowParamKeys Optional filter for `choice` (dropdown)
  *   selectors. Can be an array of exact keys, OR a predicate
@@ -22,13 +29,6 @@ const LEGEND_FILTERS = new Set(['scale', 'radius']);
  *   `undefined` = render everything (main viewport default).
  */
 const ParameterSelectors = ({ layers, parameterValues, allowParamKeys }) => {
-  const isAllowedChoiceKey = useMemo(() => {
-    if (!allowParamKeys) return () => true;
-    if (typeof allowParamKeys === 'function') return allowParamKeys;
-    if (Array.isArray(allowParamKeys))
-      return (key) => allowParamKeys.includes(key);
-    return () => true;
-  }, [allowParamKeys]);
   const range = useScopedRange();
   const filters = useScopedFilters();
 
@@ -69,16 +69,16 @@ const ParameterSelectors = ({ layers, parameterValues, allowParamKeys }) => {
   useEffect(() => {
     if (!layers) return;
 
-    layers.map((layer) => {
+    layers.forEach((layer) => {
       const { parameters } = layer;
       Object.entries(parameters).forEach(([, parameter]) => {
         const { filter, default: defaultValue } = parameter;
-        if (filter && !filters?.[filter]) {
+        if (filter && filters?.[filter] == null && defaultValue != null) {
           setFilters(filter, defaultValue);
         }
       });
     });
-  }, [layers]);
+  }, [layers, filters, setFilters]);
 
   const _parameters = useMemo(() => {
     if (!layers) return [];
@@ -96,7 +96,8 @@ const ParameterSelectors = ({ layers, parameterValues, allowParamKeys }) => {
         // Caller-side allowlist only applies to `choice` (dropdown)
         // selectors — timescale / sliders / inputs always render.
         // Main viewport passes no allowlist, so this is a no-op there.
-        if (selector === 'choice' && !isAllowedChoiceKey(key)) return;
+        if (selector === 'choice' && !isAllowedChoiceKey(allowParamKeys, key))
+          return;
 
         const value = filter ? filters?.[filter] : parameterValues?.[key];
         const _handleChange = parameterChangeHandlers[`${name}:${key}`];
@@ -314,7 +315,7 @@ const ParameterSelectors = ({ layers, parameterValues, allowParamKeys }) => {
     range,
     filters,
     parameterChangeHandlers,
-    isAllowedChoiceKey,
+    allowParamKeys,
   ]);
 
   return (

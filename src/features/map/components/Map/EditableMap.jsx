@@ -56,7 +56,7 @@ const DrawModeInterface = ({
 
       prevModeRef.current = mode;
     }
-  }, [mode]);
+  }, [mode, fetchBuildings, polygon]);
 
   return (
     <>
@@ -222,7 +222,7 @@ const EditableMap = ({
       };
       triggerDataChange(updatedData);
     },
-    [triggerDataChange, mode],
+    [triggerDataChange],
   );
 
   const handleDrawUpdate = useCallback(
@@ -248,7 +248,7 @@ const EditableMap = ({
       console.log('Clearing draw');
       drawRef.current.deleteAll();
     }
-  }, [drawRef.current]);
+  }, [triggerDataChange, handleFetchedBuildingsChange]);
 
   // Calculate bounds and center for fetched buildings
   useEffect(() => {

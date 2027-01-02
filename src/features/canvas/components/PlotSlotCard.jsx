@@ -53,15 +53,7 @@ const PlotSlotCard = ({
   // first comma) and a qualifier (after) — rendered on two lines so
   // long titles stay readable. Any `| whatif` suffix joins the last
   // visible row.
-  const { primaryTitle, secondaryTitle } = useMemo(() => {
-    if (!caption) return { primaryTitle: '', secondaryTitle: '' };
-    const idx = caption.indexOf(',');
-    if (idx === -1) return { primaryTitle: caption, secondaryTitle: '' };
-    return {
-      primaryTitle: caption.slice(0, idx).trim(),
-      secondaryTitle: caption.slice(idx + 1).trim(),
-    };
-  }, [caption]);
+  const { primaryTitle, secondaryTitle } = splitCaption(caption);
 
   const hoverTitle = caption
     ? whatifSuffix
@@ -210,6 +202,16 @@ const titleTextStyle = {
 const titleSeparatorStyle = {
   color: '#999',
   fontWeight: 400,
+};
+
+const splitCaption = (caption) => {
+  if (!caption) return { primaryTitle: '', secondaryTitle: '' };
+  const idx = caption.indexOf(',');
+  if (idx === -1) return { primaryTitle: caption, secondaryTitle: '' };
+  return {
+    primaryTitle: caption.slice(0, idx).trim(),
+    secondaryTitle: caption.slice(idx + 1).trim(),
+  };
 };
 
 export default PlotSlotCard;

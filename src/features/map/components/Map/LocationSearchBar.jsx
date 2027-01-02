@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 
 import { Input } from 'antd';
 
@@ -6,8 +6,8 @@ import { EXAMPLE_CITIES } from 'features/scenario/constants';
 import { useGeocodeLocation } from 'features/map/hooks';
 
 const LocationSearchBar = ({ onLocationResult }) => {
-  const randomCity = useRef(
-    EXAMPLE_CITIES[Math.floor(Math.random() * EXAMPLE_CITIES.length)],
+  const [randomCity] = useState(
+    () => EXAMPLE_CITIES[Math.floor(Math.random() * EXAMPLE_CITIES.length)],
   );
 
   const { locationAddress, searchAddress, loading } =
@@ -17,7 +17,7 @@ const LocationSearchBar = ({ onLocationResult }) => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       Search for a location
       <Input.Search
-        placeholder={`Example: type "${randomCity.current}”`}
+        placeholder={`Example: type "${randomCity}”`}
         allowClear
         loading={loading}
         onSearch={searchAddress}

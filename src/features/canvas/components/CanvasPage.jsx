@@ -42,6 +42,7 @@ import KpiPicker from './KpiPicker';
 const CanvasPage = () => {
   const view = useCanvasStore((s) => s.view);
   const canvasName = useCanvasStore((s) => s.canvasName);
+  const enableEdit = useCanvasStore((s) => s.enableEdit);
   const columns = useCanvasStore((s) => s.columns);
   const launchCards = useCanvasStore((s) => s.launchCards);
   const columnCards = useCanvasStore((s) => s.columnCards);
@@ -71,6 +72,8 @@ const CanvasPage = () => {
   const [activeMapCardId, setActiveMapCardId] = useState(null);
   const [activeMapColumnIndex, setActiveMapColumnIndex] = useState(null);
 
+  const { focusFeature, consume: consumeFocusFeature } = useFocusFeature();
+
   // KPI picker anchor — captured at the moment a perimeter `+`
   // chooses the KPI pill, replayed against `addCard` once the
   // user confirms a multi-pick. `null` means the picker is closed.
@@ -78,15 +81,22 @@ const CanvasPage = () => {
   // page level so any column / launch view can open the same
   // singleton modal without each view duplicating the wiring.
   const [kpiPickerAnchor, setKpiPickerAnchor] = useState(null);
-  const openKpiPicker = useCallback((anchor) => {
-    setKpiPickerAnchor(anchor);
-    // Close any open editing surfaces so the modal isn't competing
-    // for attention.
-    setDrawer(null);
-    setActiveMapCardId(null);
-    setActiveMapColumnIndex(null);
-  }, []);
-  const closeKpiPicker = useCallback(() => setKpiPickerAnchor(null), []);
+  const openKpiPicker = useCallback(
+    (anchor) => {
+      consumeFocusFeature();
+      setKpiPickerAnchor(anchor);
+      // Close any open editing surfaces so the modal isn't competing
+      // for attention.
+      setDrawer(null);
+      setActiveMapCardId(null);
+      setActiveMapColumnIndex(null);
+    },
+    [consumeFocusFeature],
+  );
+  const closeKpiPicker = useCallback(() => {
+    setKpiPickerAnchor(null);
+    consumeFocusFeature();
+  }, [consumeFocusFeature]);
 
   // "Feature focus" landing — the OverviewCard's KpiRibbon pushes
   // the canvas route with `?focusFeature=<feature>` when the user
@@ -98,54 +108,52 @@ const CanvasPage = () => {
   // The hook strips the param from the URL on first capture so a
   // refresh / back navigation doesn't replay the action; `consume()`
   // gates the dispatch so it doesn't repeat as cards re-render.
-  const { focusFeature, consume: consumeFocusFeature } = useFocusFeature();
-  useEffect(() => {
-    if (!focusFeature) return;
-    // Wait until the canvas has loaded — `useResumeLastCanvas`
-    // sets `canvasName` once the saved canvas (if any) is in. On
-    // a brand-new entry with no saved canvas the user has nothing
-    // to scroll into; the picker is the right action there too.
-    if (!canvasName) return;
+  const focusMatch = useMemo(() => {
+    if (!focusFeature || !canvasName) return null;
     const cards = view === 'launch' ? launchCards : (columnCards?.[0] ?? []);
     const prefix = `${focusFeature}.`;
-    const match = cards.find(
-      (c) =>
-        c.type === 'kpi' &&
-        typeof c.kpiId === 'string' &&
-        c.kpiId.startsWith(prefix),
+    return (
+      cards.find(
+        (c) =>
+          c.type === 'kpi' &&
+          typeof c.kpiId === 'string' &&
+          c.kpiId.startsWith(prefix),
+      ) ?? null
     );
-    if (match) {
-      // Defer one frame so the rgl-positioned card has its final
-      // top/left applied before we scroll to it.
-      requestAnimationFrame(() => {
-        const el = document.querySelector(`[data-card-id="${match.id}"]`);
-        if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.add('cea-card-flash');
-        setTimeout(() => el.classList.remove('cea-card-flash'), 2000);
-      });
-    } else {
-      // No matching card → open the picker anchored next to the
-      // primary map tile (sentinel `'MAP'`, `direction: 'right'`)
-      // so `addCard` lands the new card at a stable spot rather
-      // than colliding with the map at (0, 0). `initialFeature`
-      // pre-expands the right group inside the picker.
-      setKpiPickerAnchor({
-        columnIndex: view === 'launch' ? 'launch' : 0,
-        targetCardId: 'MAP',
-        direction: 'right',
-        initialFeature: focusFeature,
-      });
+  }, [focusFeature, canvasName, view, launchCards, columnCards]);
+
+  const focusKpiPickerAnchor = useMemo(
+    () =>
+      focusFeature && canvasName && enableEdit && !focusMatch
+        ? {
+            columnIndex: view === 'launch' ? 'launch' : 0,
+            targetCardId: 'MAP',
+            direction: 'right',
+            initialFeature: focusFeature,
+          }
+        : null,
+    [focusFeature, canvasName, enableEdit, focusMatch, view],
+  );
+
+  const effectiveKpiPickerAnchor = kpiPickerAnchor ?? focusKpiPickerAnchor;
+
+  useEffect(() => {
+    if (!focusFeature || !canvasName) return;
+    if (!focusMatch) {
+      if (!enableEdit) consumeFocusFeature();
+      return;
     }
+    // Defer one frame so the rgl-positioned card has its final
+    // top/left applied before we scroll to it.
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-card-id="${focusMatch.id}"]`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('cea-card-flash');
+      setTimeout(() => el.classList.remove('cea-card-flash'), 2000);
+    });
     consumeFocusFeature();
-  }, [
-    focusFeature,
-    canvasName,
-    view,
-    launchCards,
-    columnCards,
-    consumeFocusFeature,
-  ]);
+  }, [focusFeature, canvasName, focusMatch, enableEdit, consumeFocusFeature]);
 
   const addCard = useCanvasStore((s) => s.addCard);
   const replaceKpiCard = useCanvasStore((s) => s.replaceKpiCard);
@@ -158,9 +166,9 @@ const CanvasPage = () => {
   //     binding in place via ``replaceKpiCard``.
   const handleKpiPickerConfirm = useCallback(
     (kpiId, locatorArgs, displayUnit) => {
-      if (kpiPickerAnchor && kpiId) {
+      if (effectiveKpiPickerAnchor && kpiId) {
         const { columnIndex, targetCardId, direction, replaceCardId } =
-          kpiPickerAnchor;
+          effectiveKpiPickerAnchor;
         if (replaceCardId) {
           replaceKpiCard(columnIndex, replaceCardId, {
             kpiId,
@@ -179,25 +187,34 @@ const CanvasPage = () => {
         }
       }
       setKpiPickerAnchor(null);
+      consumeFocusFeature();
     },
-    [kpiPickerAnchor, addCard, replaceKpiCard],
+    [effectiveKpiPickerAnchor, addCard, replaceKpiCard, consumeFocusFeature],
   );
 
   // Edit-mode is exclusive: opening the plot drawer closes any
   // active map-card edit (and vice versa) so at most one card wears
   // the purple `editing` stroke at a time.
-  const openDrawer = useCallback((config) => {
-    setDrawer(config);
-    setActiveMapCardId(null);
-    setActiveMapColumnIndex(null);
-  }, []);
+  const openDrawer = useCallback(
+    (config) => {
+      consumeFocusFeature();
+      setDrawer(config);
+      setActiveMapCardId(null);
+      setActiveMapColumnIndex(null);
+    },
+    [consumeFocusFeature],
+  );
   const closeDrawer = useCallback(() => setDrawer(null), []);
 
-  const openMapBottom = useCallback((cardId, columnIndex = null) => {
-    setActiveMapCardId(cardId ?? null);
-    setActiveMapColumnIndex(cardId ? columnIndex : null);
-    setDrawer(null);
-  }, []);
+  const openMapBottom = useCallback(
+    (cardId, columnIndex = null) => {
+      consumeFocusFeature();
+      setActiveMapCardId(cardId ?? null);
+      setActiveMapColumnIndex(cardId ? columnIndex : null);
+      setDrawer(null);
+    },
+    [consumeFocusFeature],
+  );
   const closeMapBottom = useCallback(() => {
     setActiveMapCardId(null);
     setActiveMapColumnIndex(null);
@@ -210,16 +227,20 @@ const CanvasPage = () => {
   // instead of via a selector useEffect so the page doesn't
   // re-render on every store tick.
   useEffect(() => {
-    const closeAll = () => {
+    const closeAll = (clearFocus) => {
       setDrawer(null);
       setActiveMapCardId(null);
       setActiveMapColumnIndex(null);
+      if (clearFocus) consumeFocusFeature();
     };
     return useCanvasStore.subscribe((state, prev) => {
-      if (!state.enableEdit && prev.enableEdit) closeAll();
-      else if (state.loadVersion !== prev.loadVersion) closeAll();
+      if (state.loadVersion !== prev.loadVersion) {
+        closeAll(prev.canvasName != null);
+      } else if (!state.enableEdit && prev.enableEdit) {
+        closeAll(true);
+      }
     });
-  }, []);
+  }, [consumeFocusFeature]);
 
   // The overview map's toggles live in the shared `mapStore`; copy them into the canvas
   // so autosave keeps them (see `canvasStore.mapView`).
@@ -277,9 +298,9 @@ const CanvasPage = () => {
   // scenario (a pathway-state column's as parent plus state), launch-mode
   // anchors the project store's.
   const anchorColumn =
-    kpiPickerAnchor?.columnIndex != null &&
-    kpiPickerAnchor.columnIndex !== 'launch'
-      ? columns?.[kpiPickerAnchor.columnIndex]
+    effectiveKpiPickerAnchor?.columnIndex != null &&
+    effectiveKpiPickerAnchor.columnIndex !== 'launch'
+      ? columns?.[effectiveKpiPickerAnchor.columnIndex]
       : null;
   const kpiPickerScenario = useScenarioRequestContext(
     anchorColumn?.scenario || projectScenario,
@@ -384,13 +405,13 @@ const CanvasPage = () => {
           feature-focus landing) pre-expands the matching group;
           omitted when the perimeter `+` is the trigger. */}
       <KpiPicker
-        open={kpiPickerAnchor !== null}
+        open={effectiveKpiPickerAnchor !== null}
         onCancel={closeKpiPicker}
         onConfirm={handleKpiPickerConfirm}
         project={project}
         {...kpiPickerScenario}
-        initialFeature={kpiPickerAnchor?.initialFeature ?? null}
-        initialKpiId={kpiPickerAnchor?.initialKpiId ?? null}
+        initialFeature={effectiveKpiPickerAnchor?.initialFeature ?? null}
+        initialKpiId={effectiveKpiPickerAnchor?.initialKpiId ?? null}
       />
     </div>
   );

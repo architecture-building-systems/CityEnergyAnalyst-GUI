@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -25,6 +25,9 @@ ChartJS.register(
   dragDataPlugin,
 );
 
+// Generate 24-hour labels (0-23)
+const HOURS = Array.from({ length: 24 }, (_, i) => `${i}:00`);
+
 export const ScheduleAreaChart = ({
   data,
   onDataChange,
@@ -32,35 +35,31 @@ export const ScheduleAreaChart = ({
   readOnly = false,
 }) => {
   const chartRef = useRef();
-  const [chartData, setChartData] = useState(null);
 
-  // Generate 24-hour labels (0-23)
-  const hours = Array.from({ length: 24 }, (_, i) => `${i}:00`);
+  const chartData = useMemo(() => {
+    if (!data || !Array.isArray(data)) return null;
 
-  useEffect(() => {
-    if (!data || !Array.isArray(data)) return;
-
-    const dataset = {
-      label: title,
-      data: data,
-      fill: true,
-      backgroundColor: '#f7f7f7',
-      borderColor: '#8eb6dc',
-      pointBackgroundColor: '#8eb6dc',
-      pointBorderColor: '#1470AF',
-      borderWidth: 2,
-      pointRadius: 4,
-      pointHoverRadius: 6,
-      tension: 0.1,
-      // Per-dataset dragdata config, belt-and-suspenders with `plugins.dragData` below (chart
-      // level) being disabled entirely in read-only mode.
-      dragData: !readOnly,
+    return {
+      labels: HOURS,
+      datasets: [
+        {
+          label: title,
+          data,
+          fill: true,
+          backgroundColor: '#f7f7f7',
+          borderColor: '#8eb6dc',
+          pointBackgroundColor: '#8eb6dc',
+          pointBorderColor: '#1470AF',
+          borderWidth: 2,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.1,
+          // Per-dataset dragdata config, belt-and-suspenders with `plugins.dragData` below (chart
+          // level) being disabled entirely in read-only mode.
+          dragData: !readOnly,
+        },
+      ],
     };
-
-    setChartData({
-      labels: hours,
-      datasets: [dataset],
-    });
   }, [data, title, readOnly]);
 
   const options = {

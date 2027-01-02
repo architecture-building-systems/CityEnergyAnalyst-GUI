@@ -5,7 +5,7 @@ import {
   useScopedProjectScenario,
   useScopedSelectedCategoryInfo,
 } from 'features/canvas/components/mapInstance';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getScenarioClient } from 'lib/api/axios';
 import { scenarioHeaders } from 'lib/api/scenarioContext';
 import { BinAnimationIcon } from 'assets/icons';
@@ -135,8 +135,19 @@ const ChoiceSelector = ({
     setDeleteVisible(true);
   };
 
+  const mapLayerParametersRef = useRef(mapLayerParameters);
   useEffect(() => {
-    if (!dependsValid) return;
+    mapLayerParametersRef.current = mapLayerParameters;
+  }, [mapLayerParameters]);
+
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    if (!dependsValid) return undefined;
+    let cancelled = false;
 
     const fetchChoices = async () => {
       try {
@@ -146,21 +157,48 @@ const ChoiceSelector = ({
           parameterName,
           project,
           scenarioName,
-          mapLayerParameters ?? {},
+          mapLayerParametersRef.current ?? {},
           childScenario,
         );
-        if (Array.isArray(data)) {
-          setChoices({ choices: data, default: data[0] });
+        if (cancelled) return;
+        const nextChoices = Array.isArray(data)
+          ? { choices: data, default: data[0] }
+          : data;
+        setChoices(nextChoices);
+
+        if (nextChoices) {
+          const rawDefault = nextChoices?.default ?? nextChoices.choices?.[0];
+          // In multi mode the parent expects an array; seed with the single
+          // default so the backend receives [default] on first load and the
+          // single-category branch is used until the user picks more.
+          let initialValue;
+          if (multi) {
+            initialValue =
+              rawDefault != null ? [rawDefault?.value ?? rawDefault] : [];
+          } else {
+            initialValue = rawDefault?.value ?? rawDefault ?? null;
+          }
+          setSelected(initialValue);
+          onChangeRef.current?.(initialValue);
         } else {
-          setChoices(data);
+          const empty = multi ? [] : null;
+          setSelected(empty);
+          onChangeRef.current?.(empty);
         }
       } catch (error) {
+        if (cancelled) return;
         console.error(error.response?.data);
         setChoices(null);
+        const empty = multi ? [] : null;
+        setSelected(empty);
+        onChangeRef.current?.(empty);
       }
     };
 
     fetchChoices();
+    return () => {
+      cancelled = true;
+    };
     // choicesRevision is intentionally in the deps: bumping it in mapStore
     // forces all ChoiceSelectors to refetch their options after external
     // filesystem changes (e.g. a successful network-layout run creating a
@@ -175,28 +213,8 @@ const ChoiceSelector = ({
     dependsOnValues,
     dependsValid,
     choicesRevision,
+    multi,
   ]);
-
-  useEffect(() => {
-    if (choices) {
-      const rawDefault = choices?.default ?? choices.choices?.[0];
-      // In multi mode the parent expects an array; seed with the single
-      // default so the backend receives [default] on first load and the
-      // single-category branch is used until the user picks more.
-      const initialValue = multi
-        ? rawDefault != null
-          ? [rawDefault?.value ?? rawDefault]
-          : []
-        : (rawDefault?.value ?? rawDefault);
-      console.log(
-        `[Choice] ${parameterName}: Using default value:`,
-        initialValue,
-      );
-      handleChange(initialValue);
-    } else {
-      handleChange(multi ? [] : null);
-    }
-  }, [choices]);
 
   const options = useMemo(() => {
     const raw = choices?.choices?.map((choice) => ({

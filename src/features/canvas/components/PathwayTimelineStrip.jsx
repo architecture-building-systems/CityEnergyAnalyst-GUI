@@ -268,7 +268,9 @@ const PathwayTimelineStrip = ({ onOpenDrawer }) => {
   // current `stateYears` without re-attaching on every picker
   // change.
   const stateYearsRef = useRef(stateYears);
-  stateYearsRef.current = stateYears;
+  useEffect(() => {
+    stateYearsRef.current = stateYears;
+  }, [stateYears]);
 
   // Move the y-axis (ticks + title) to the right side of the chart.
   // Done at runtime via `Plotly.relayout` rather than in the figure

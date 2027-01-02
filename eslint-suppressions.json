@@ -1,12 +1,4 @@
 {
-  "src/app/CreateScenario.jsx": {
-    "react-hooks/preserve-manual-memoization": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/components/AsyncError.jsx": {
     "sonarjs/link-with-target-blank": {
       "count": 1
@@ -17,11 +9,6 @@
       "count": 2
     }
   },
-  "src/components/Content.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/components/OnboardingPage.jsx": {
     "sonarjs/no-dead-store": {
       "count": 1
@@ -29,9 +16,6 @@
   },
   "src/components/Parameter.jsx": {
     "promise/always-return": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
       "count": 1
     },
     "sonarjs/concise-regex": {
@@ -44,34 +28,11 @@
       "count": 1
     }
   },
-  "src/components/SearchBar.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/UserInfo.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/canvas/components/CanvasPage.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    },
-    "sonarjs/no-duplicated-branches": {
-      "count": 1
-    }
-  },
   "src/features/canvas/components/CanvasPlot.jsx": {
     "sonarjs/regex-complexity": {
       "count": 1
     },
     "sonarjs/super-linear-regex": {
-      "count": 1
-    }
-  },
-  "src/features/canvas/components/CompareModal.jsx": {
-    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -83,44 +44,9 @@
       "count": 2
     }
   },
-  "src/features/canvas/components/KpiPicker.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 4
-    }
-  },
   "src/features/canvas/components/NavigatorCard.jsx": {
     "jsx-a11y/no-autofocus": {
       "count": 2
-    }
-  },
-  "src/features/canvas/components/PathwayMultiView.jsx": {
-    "react-hooks/immutability": {
-      "count": 1
-    }
-  },
-  "src/features/canvas/components/PathwayTimelineStrip.jsx": {
-    "react-hooks/refs": {
-      "count": 1
-    }
-  },
-  "src/features/canvas/components/PlotEditModal.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/canvas/components/PlotSlotCard.jsx": {
-    "react-hooks/preserve-manual-memoization": {
-      "count": 1
-    }
-  },
-  "src/features/database-editor/components/ScheduleAreaChart.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/database-editor/components/dataset/table-dataset.jsx": {
-    "react-hooks/preserve-manual-memoization": {
-      "count": 1
     }
   },
   "src/features/database-editor/components/duplicate-row-button.jsx": {
@@ -141,36 +67,9 @@
       "count": 2
     }
   },
-  "src/features/input-editor/components/InputEditor/ScheduleEditor.jsx": {
-    "react-compiler/react-compiler": {
-      "count": 1
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    },
-    "sonarjs/no-dead-store": {
-      "count": 1
-    }
-  },
-  "src/features/input-editor/components/InputEditor/Table.jsx": {
-    "react-compiler/react-compiler": {
-      "count": 1
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
   "src/features/input-editor/components/input-changes-buttons.jsx": {
     "promise/always-return": {
       "count": 2
-    }
-  },
-  "src/features/jobs/components/Jobs/JobInfoCard.jsx": {
-    "react-hooks/static-components": {
-      "count": 1
     }
   },
   "src/features/jobs/components/Jobs/RecentJobsModal.jsx": {
@@ -186,42 +85,15 @@
   "src/features/map/components/Map/EditableMap.jsx": {
     "import/no-unresolved": {
       "count": 1
-    },
-    "react-hooks/preserve-manual-memoization": {
-      "count": 2
-    }
-  },
-  "src/features/map/components/Map/Layers/Selectors/Choice.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/map/components/Map/Layers/Selectors/base.jsx": {
-    "react-hooks/preserve-manual-memoization": {
-      "count": 2
     }
   },
   "src/features/map/components/Map/LocationSearchBar.jsx": {
-    "react-hooks/purity": {
-      "count": 1
-    },
     "sonarjs/pseudo-random": {
       "count": 1
     }
   },
   "src/features/map/components/Map/Map.jsx": {
     "import/no-unresolved": {
-      "count": 1
-    },
-    "react-hooks/preserve-manual-memoization": {
-      "count": 8
-    }
-  },
-  "src/features/pathway/components/BuildingLifecycleCard.jsx": {
-    "react-compiler/react-compiler": {
-      "count": 1
-    },
-    "react-hooks/immutability": {
       "count": 1
     }
   },
@@ -273,11 +145,6 @@
   "src/features/scenario/components/CreateScenarioForms/NameForm.jsx": {
     "react/no-unescaped-entities": {
       "count": 2
-    }
-  },
-  "src/features/status-bar/components/StatusBar.jsx": {
-    "react-hooks/refs": {
-      "count": 1
     }
   },
   "src/features/status-bar/constants.jsx": {
