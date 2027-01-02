@@ -113,35 +113,6 @@
       "count": 1
     }
   },
-  "src/features/dashboard/components/Dashboard/Dashboard.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/components/Dashboard/Layouts.jsx": {
-    "react-compiler/react-compiler": {
-      "count": 1
-    }
-  },
-  "src/features/dashboard/components/Dashboard/Modals.jsx": {
-    "import/no-unresolved": {
-      "count": 1
-    },
-    "promise/always-return": {
-      "count": 8
-    },
-    "promise/catch-or-return": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 5
-    }
-  },
-  "src/features/dashboard/components/Dashboard/Plot.jsx": {
-    "react-compiler/react-compiler": {
-      "count": 3
-    }
-  },
   "src/features/database-editor/components/ScheduleAreaChart.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
