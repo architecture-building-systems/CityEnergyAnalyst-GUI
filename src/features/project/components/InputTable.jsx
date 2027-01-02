@@ -59,11 +59,11 @@ const InputTable = ({ onFitHeightChange }) => {
   // whole map -- so the difference between the two is exactly the set with no geometry. No
   // extra request needed; the editor already holds both halves.
   const rowsWithoutGeometry = useMemo(() => {
-    const features = data?.geojsons?.[tab]?.features;
+    const features = data.geojsons?.[tab]?.features;
     if (!features || !tables?.[tab]) return [];
     const drawn = new Set(features.map((feature) => feature?.properties?.name));
     return Object.keys(tables[tab]).filter((name) => !drawn.has(name));
-  }, [data?.geojsons, tables, tab]);
+  }, [data.geojsons, tables, tab]);
 
   const tabItems = useMemo(() => {
     if (typeof tables == 'undefined') return null;

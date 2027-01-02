@@ -275,16 +275,6 @@
       "count": 1
     }
   },
-  "src/features/project/components/Cards/Toolbar/Toolbar.jsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/features/project/components/InputTable.jsx": {
-    "react-hooks/preserve-manual-memoization": {
-      "count": 1
-    }
-  },
   "src/features/project/components/ProjectOverlay.jsx": {
     "promise/always-return": {
       "count": 2
@@ -294,9 +284,6 @@
     }
   },
   "src/features/project/components/RecentProjects.jsx": {
-    "react-hooks/preserve-manual-memoization": {
-      "count": 3
-    },
     "react/no-unescaped-entities": {
       "count": 1
     },

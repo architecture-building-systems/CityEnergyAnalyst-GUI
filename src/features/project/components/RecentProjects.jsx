@@ -94,7 +94,12 @@ const RecentProjects = () => {
         setError(`Project does not exist: ${projectPath}`);
       }
     },
-    [fetchInfo],
+    [
+      fetchInfo,
+      saveProjectToLocalStorage,
+      removeProjectFromLocalStorage,
+      setRecentProjects,
+    ],
   );
 
   // Project in localStorage depends on user ID

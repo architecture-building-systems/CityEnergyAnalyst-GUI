@@ -1,5 +1,5 @@
 import { Dropdown, Tooltip } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useToolList } from 'features/tools/hooks';
 
 import { DownOutlined } from '@ant-design/icons';
@@ -41,9 +41,12 @@ const ToolMenu = ({
     [tools],
   );
 
-  useEffect(() => {
+  // Reset while rendering, not in an effect, so the old tooltip is never painted
+  const [prevShowTooltip, setPrevShowTooltip] = useState(showTooltip);
+  if (showTooltip !== prevShowTooltip) {
+    setPrevShowTooltip(showTooltip);
     setTooltipVisible(false);
-  }, [showTooltip]);
+  }
 
   return (
     <Tooltip
