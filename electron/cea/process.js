@@ -131,6 +131,14 @@ export function killCEAProcess(killTimeout = 10000) {
       cea.on('error', logCEAError);
       const ceaPid = cea.pid;
 
+      const resolveOnExit = (forceKillTimeout) => {
+        cea.once('exit', () => {
+          clearTimeout(forceKillTimeout);
+          console.debug('CEA process terminated gracefully');
+          _resolve();
+        });
+      };
+
       if (process.platform === 'win32') {
         // Graceful shutdown for Windows using taskkill
         console.debug(
@@ -152,7 +160,7 @@ export function killCEAProcess(killTimeout = 10000) {
               execSync(`taskkill /PID ${ceaPid} /T /F`);
               console.debug('CEA process force killed');
               _resolve();
-            } catch (error) {
+            } catch {
               // Process likely already terminated
               console.debug('CEA process already terminated');
               _resolve();
@@ -160,13 +168,7 @@ export function killCEAProcess(killTimeout = 10000) {
           }, killTimeout);
 
           // Listen for process exit to clear timeout and resolve
-          const exitHandler = () => {
-            clearTimeout(forceKillTimeout);
-            console.debug('CEA process terminated gracefully');
-            _resolve();
-          };
-
-          cea.once('exit', exitHandler);
+          resolveOnExit(forceKillTimeout);
         } catch (error) {
           console.error(`Error during graceful shutdown: ${error?.message}`);
           // Fallback to force kill
@@ -244,13 +246,7 @@ export function killCEAProcess(killTimeout = 10000) {
           }, killTimeout);
 
           // Listen for process exit to clear timeout and resolve
-          const exitHandler = () => {
-            clearTimeout(forceKillTimeout);
-            console.debug('CEA process terminated gracefully');
-            _resolve();
-          };
-
-          cea.once('exit', exitHandler);
+          resolveOnExit(forceKillTimeout);
         } catch (error) {
           if (error.code === 'ESRCH') {
             console.debug('CEA process not found (already terminated)');

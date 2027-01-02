@@ -332,13 +332,11 @@ function createSplashWindow(url) {
       if (alive) {
         console.log('cea backend already running...');
         createMainWindow();
-        return;
       } else {
         console.log('cea backend not running, starting...');
         await createCEAProcess(url, splashWindow, () => {
           console.log('cea backend process created...');
           createMainWindow();
-          return;
         });
       }
     };
