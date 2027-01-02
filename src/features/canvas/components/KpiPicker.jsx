@@ -31,7 +31,7 @@
  * Replace.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Button,
@@ -54,6 +54,31 @@ import {
 
 const KpiPicker = ({
   open,
+  initialFeature = null,
+  initialKpiId = null,
+  ...props
+}) => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [openSession, setOpenSession] = useState(0);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setOpenSession((s) => s + 1);
+    }
+  }
+  return (
+    <KpiPickerContent
+      key={`${openSession}:${initialKpiId ?? ''}:${initialFeature ?? ''}`}
+      open={open}
+      initialFeature={initialFeature}
+      initialKpiId={initialKpiId}
+      {...props}
+    />
+  );
+};
+
+const KpiPickerContent = ({
+  open,
   onCancel,
   onConfirm,
   project,
@@ -63,11 +88,11 @@ const KpiPicker = ({
   initialKpiId = null,
 }) => {
   const { data, isLoading, isError, error } = useFetchKpiRegistry();
-  const allKpis = data?.kpis ?? [];
+  const allKpis = useMemo(() => data?.kpis ?? [], [data?.kpis]);
 
   // Step 1: which KPI is currently radio-selected. Step 2: which
   // KPI we've committed to (locked) and are gathering params for.
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(initialKpiId ?? null);
   const [step, setStep] = useState(1);
   // Locator-args form state in step 2. Keys mirror the backend's
   // `parameters` map; values are whatever the user picked. Null /
@@ -77,19 +102,6 @@ const KpiPicker = ({
   // never sent to the backend (which always returns the base unit).
   // `null` means the KPI's base unit.
   const [displayUnitDraft, setDisplayUnitDraft] = useState(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setSelectedId(initialKpiId ?? null);
-    setStep(1);
-    setArgsDraft({});
-    setDisplayUnitDraft(null);
-  }, [open, initialKpiId]);
-
-  // Picking another KPI starts from its base unit.
-  useEffect(() => {
-    setDisplayUnitDraft(null);
-  }, [selectedId]);
 
   // Pull the picked KPI's metadata out of the flat registry for
   // step-1 button label decisions ("Next" if it has params,
@@ -112,18 +124,16 @@ const KpiPicker = ({
   // is set (legacy "feature focus" landing — kept for back-compat
   // with the OverviewCard ribbon's old click-to-edit path), pre-
   // expand the matching group instead.
-  const [activeKeys, setActiveKeys] = useState([]);
-  useEffect(() => {
-    if (!open || visibleGroups.length === 0) return;
+  const [userActiveKeys, setUserActiveKeys] = useState(null);
+  const defaultActiveKeys = useMemo(() => {
+    if (visibleGroups.length === 0) return [];
     if (initialFeature) {
       const match = findGroupForFeature(visibleGroups, initialFeature);
-      if (match) {
-        setActiveKeys([match.key]);
-        return;
-      }
+      if (match) return [match.key];
     }
-    setActiveKeys([visibleGroups[0].key]);
-  }, [open, visibleGroups, initialFeature]);
+    return [visibleGroups[0].key];
+  }, [visibleGroups, initialFeature]);
+  const activeKeys = userActiveKeys ?? defaultActiveKeys;
 
   // Step 2 — fetch the parameter schema (label + choices) for
   // the picked KPI. Only enabled once the user advances past step
@@ -145,44 +155,46 @@ const KpiPicker = ({
     kpiId: step === 2 ? selectedId : null,
     args: argsDraft,
   });
-  const paramSpec = paramsData?.parameters ?? {};
-  const paramKeys = Object.keys(paramSpec);
+  const paramSpec = useMemo(
+    () => paramsData?.parameters ?? {},
+    [paramsData?.parameters],
+  );
+  const paramKeys = useMemo(() => Object.keys(paramSpec), [paramSpec]);
 
-  // Pre-fill draft with defaults when the spec arrives so the
-  // user sees something selected. The user can still change any
-  // value via the dropdowns. ALSO clear any stale value that's no
-  // longer in the freshly-fetched choice list — happens when a
-  // dependency changes (e.g. picking a different plan invalidates
-  // the previously-picked phase).
-  useEffect(() => {
-    if (step !== 2 || paramKeys.length === 0) return;
-    setArgsDraft((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      for (const key of paramKeys) {
-        const spec = paramSpec[key];
-        const choices = spec?.choices ?? [];
-        const choiceValues = new Set(choices.map((c) => c.value));
-        const current = next[key];
-        // Drop a stale value that disappeared from the new choice
-        // list so the dropdown doesn't render a phantom selection
-        // pointing at an invalid option.
-        if (
-          current != null &&
-          choices.length > 0 &&
-          !choiceValues.has(current)
-        ) {
-          delete next[key];
-          changed = true;
-        }
-        if (next[key] == null && spec?.default != null) {
-          next[key] = spec.default;
-          changed = true;
-        }
+  // Derive effective args with defaults populated and stale choices
+  // pruned whenever paramSpec arrives or changes. Sync back to
+  // argsDraft when changed so dependent parameter fetches (e.g.
+  // phases_for_plan once plan_name defaults) refetch automatically.
+  const effectiveArgs = useMemo(() => {
+    if (step !== 2 || paramKeys.length === 0) return argsDraft;
+    const next = { ...argsDraft };
+    for (const key of paramKeys) {
+      const spec = paramSpec[key];
+      const choices = spec?.choices ?? [];
+      const choiceValues = new Set(choices.map((c) => c.value));
+      const current = next[key];
+      // Drop a stale value that disappeared from the new choice
+      // list so the dropdown doesn't render a phantom selection
+      // pointing at an invalid option.
+      if (current != null && !choiceValues.has(current)) {
+        delete next[key];
       }
-      return changed ? next : prev;
-    });
-  }, [step, paramSpec, paramKeys]);
+      if (
+        next[key] == null &&
+        spec?.default != null &&
+        choiceValues.has(spec.default)
+      ) {
+        next[key] = spec.default;
+      }
+    }
+    const keys = new Set([...Object.keys(argsDraft), ...Object.keys(next)]);
+    const changed = [...keys].some((key) => argsDraft[key] !== next[key]);
+    return changed ? next : argsDraft;
+  }, [step, paramKeys, paramSpec, argsDraft]);
+
+  if (effectiveArgs !== argsDraft) {
+    setArgsDraft(effectiveArgs);
+  }
 
   const items = useMemo(
     () =>
@@ -197,7 +209,10 @@ const KpiPicker = ({
         children: (
           <Radio.Group
             value={selectedId}
-            onChange={(e) => setSelectedId(e.target.value)}
+            onChange={(e) => {
+              setSelectedId(e.target.value);
+              setDisplayUnitDraft(null);
+            }}
             style={{ display: 'block', width: '100%' }}
           >
             <div style={groupBodyStyle}>
@@ -253,7 +268,7 @@ const KpiPicker = ({
       // cheap and survives schema-version skew.
       const args = {};
       for (const key of paramKeys) {
-        const val = argsDraft[key];
+        const val = effectiveArgs[key];
         if (val !== undefined && val !== null && val !== '') {
           args[key] = val;
         }
@@ -329,7 +344,7 @@ const KpiPicker = ({
             accordion
             activeKey={activeKeys}
             onChange={(key) =>
-              setActiveKeys(Array.isArray(key) ? key : key ? [key] : [])
+              setUserActiveKeys(Array.isArray(key) ? key : key ? [key] : [])
             }
             bordered={false}
             ghost
@@ -341,8 +356,14 @@ const KpiPicker = ({
             paramSpec={paramSpec}
             paramsLoading={paramsLoading}
             paramsError={paramsError}
-            value={argsDraft}
-            onChange={setArgsDraft}
+            value={effectiveArgs}
+            onChange={(updater) =>
+              setArgsDraft(
+                typeof updater === 'function'
+                  ? updater(effectiveArgs)
+                  : updater,
+              )
+            }
             displayUnits={displayUnits}
             displayUnit={displayUnitDraft ?? selectedKpi?.unit ?? null}
             onDisplayUnitChange={setDisplayUnitDraft}
@@ -426,7 +447,7 @@ const ParameterForm = ({
               )}
             </div>
             <Select
-              value={value[key] ?? param.default ?? null}
+              value={value[key] ?? null}
               onChange={(v) => onChange((prev) => ({ ...prev, [key]: v }))}
               options={choices.map((c) => ({
                 value: c.value,

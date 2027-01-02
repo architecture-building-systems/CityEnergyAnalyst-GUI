@@ -71,20 +71,27 @@ const PlotEditModal = ({
   // the picked pathway can't drift from the canvas dropdown's pick).
   extraReadonlyFields,
 }) => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevPlotConfig, setPrevPlotConfig] = useState(plotConfig);
   const [selectedScript, setSelectedScript] = useState(
-    plotConfig?.script || null,
+    open ? plotConfig?.script || null : null,
   );
+
+  if (open !== prevOpen || plotConfig !== prevPlotConfig) {
+    setPrevOpen(open);
+    setPrevPlotConfig(plotConfig);
+    if (open) {
+      setSelectedScript(plotConfig?.script || null);
+    }
+  }
 
   // Hold the current script for the duration of the slide-out
   // animation, then clear so PlotTool's internal queries stop.
   useEffect(() => {
-    if (open) {
-      setSelectedScript(plotConfig?.script || null);
-      return undefined;
-    }
+    if (open) return undefined;
     const t = setTimeout(() => setSelectedScript(null), 350);
     return () => clearTimeout(t);
-  }, [open, plotConfig]);
+  }, [open]);
 
   // Seed `plotConfig.parameters` via the one-shot prefill that
   // `PlotTool` consumes in `onParametersLoaded` (the same path

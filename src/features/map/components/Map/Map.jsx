@@ -581,14 +581,16 @@ const DeckGLMap = ({
   // through `setBaseViewState` so the angle stays in sync across
   // columns.
   const column = useContext(MapColumnContext);
+  const centerLat = column?.center?.latitude;
+  const centerLng = column?.center?.longitude;
   const viewState = useMemo(() => {
-    if (!column?.center) return baseViewState;
+    if (centerLat == null || centerLng == null) return baseViewState;
     return {
       ...baseViewState,
-      latitude: column.center.latitude,
-      longitude: column.center.longitude,
+      latitude: centerLat,
+      longitude: centerLng,
     };
-  }, [baseViewState, column?.center]);
+  }, [baseViewState, centerLat, centerLng]);
   // Mirror the live `column` and `viewState` values onto refs so
   // `setViewState` can read them without listing them in its deps.
   // Listing `viewState` made `setViewState` recreate on every
@@ -913,6 +915,9 @@ const DeckGLMap = ({
     selected,
     extruded,
     buildingColor,
+    colorMode,
+    constructionColorMap,
+    useTypeColorMap,
     buildingSelectionActive,
     buildingSelectionBuildings,
     setSelected,

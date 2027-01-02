@@ -435,6 +435,7 @@ const EntityDataTable = ({
 }) => {
   const divRef = useRef();
   const tabulatorRef = useRef();
+  const prevDataKeyRef = useRef(dataKey);
   const demoMode = useDemoMode();
   // Marks the store update this table is about to cause, so the sync effect can skip it.
   const editedHereRef = useRef(false);
@@ -641,6 +642,7 @@ const EntityDataTable = ({
   }, [
     columns,
     columnSchema,
+    dataKey,
     indexColumn,
     freezeIndex,
     showIndex,
@@ -704,7 +706,11 @@ const EntityDataTable = ({
       if (enableRowSelection && onRowSelectionChanged)
         config.rowSelectionChanged = onRowSelectionChanged;
 
+      prevDataKeyRef.current = dataKey;
       tabulatorRef.current = new Tabulator(divRef.current, config);
+    } else if (!arraysEqual(prevDataKeyRef.current, dataKey)) {
+      prevDataKeyRef.current = dataKey;
+      tabulatorRef.current.setColumns?.(tabulatorColumns);
     }
   }, [
     data,

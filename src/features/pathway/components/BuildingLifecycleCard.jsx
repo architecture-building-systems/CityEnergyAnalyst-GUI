@@ -34,10 +34,6 @@ const BuildingLifecycleCard = ({
   if (!buildingName || !pathways?.length) return null;
 
   // Collect all years across all pathways for unified scale
-  let minYear = fixedStartYear ?? Infinity;
-  let maxYear = fixedEndYear ?? -Infinity;
-  let anyOngoing = false;
-
   const pathwayData = pathways.map((pw) => {
     const intervals = (pw.intervals ?? []).map((i) => [i.start, i.end]);
     const events = [];
@@ -50,21 +46,31 @@ const BuildingLifecycleCard = ({
     events.sort((a, b) => a.year - b.year);
 
     let constructCount = 0;
-    for (const e of events) {
+    const indexedEvents = events.map((e) => {
       if (e.type === 'construct') {
         constructCount++;
-        e.constructIndex = constructCount;
+        return { ...e, constructIndex: constructCount };
       }
-      if (fixedStartYear == null && e.year < minYear) minYear = e.year;
-      if (fixedEndYear == null && e.year > maxYear) maxYear = e.year;
-    }
+      return e;
+    });
 
     const lastInterval = intervals[intervals.length - 1];
-    const ongoing = lastInterval && lastInterval[1] == null;
-    if (ongoing) anyOngoing = true;
+    const ongoing = Boolean(lastInterval && lastInterval[1] == null);
 
-    return { pathwayName: pw.pathway_name, intervals, events, ongoing };
+    return {
+      pathwayName: pw.pathway_name,
+      intervals,
+      events: indexedEvents,
+      ongoing,
+    };
   });
+
+  const allYears = pathwayData.flatMap((pd) => pd.events.map((e) => e.year));
+  const minYear =
+    fixedStartYear ?? (allYears.length ? Math.min(...allYears) : Infinity);
+  const maxYear =
+    fixedEndYear ?? (allYears.length ? Math.max(...allYears) : -Infinity);
+  const anyOngoing = pathwayData.some((pd) => pd.ongoing);
 
   if (minYear === Infinity) return null;
 

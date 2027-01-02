@@ -149,7 +149,21 @@ const JobStatusBar = () => {
   const depsRef = useRef({});
 
   // Keep latest function references in a ref
-  depsRef.current = {
+  useEffect(() => {
+    depsRef.current = {
+      updateJob,
+      dismissJob,
+      setActiveMapCategory,
+      setMapLayerParameters,
+      setSelectedMapLayer,
+      bumpChoicesRevision,
+      selectPlotTool,
+      setModalVisible,
+      setSelectedJob,
+      setMessage,
+      queryClient,
+    };
+  }, [
     updateJob,
     dismissJob,
     setActiveMapCategory,
@@ -157,11 +171,8 @@ const JobStatusBar = () => {
     setSelectedMapLayer,
     bumpChoicesRevision,
     selectPlotTool,
-    setModalVisible,
-    setSelectedJob,
-    setMessage,
     queryClient,
-  };
+  ]);
 
   useEffect(() => {
     notification.config({

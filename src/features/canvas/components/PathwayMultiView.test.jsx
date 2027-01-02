@@ -92,4 +92,22 @@ describe('PathwayMultiView row map view', () => {
       'colour: use-type',
     );
   });
+
+  it('cleans up document pointer listeners if unmounted mid-drag', () => {
+    const initialSize = useCanvasStore.getState().pathwayMultiRowSize;
+    const spy = vi.spyOn(useCanvasStore.getState(), 'setPathwayMultiRowSize');
+
+    const { unmount } = render(<PathwayMultiView />);
+    const resizeHandle = screen.getByRole('separator', { name: 'Resize row' });
+
+    fireEvent.pointerDown(resizeHandle, { clientX: 100, clientY: 100 });
+    unmount();
+
+    fireEvent.pointerMove(document, { clientX: 600, clientY: 500 });
+    fireEvent.pointerUp(document);
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(useCanvasStore.getState().pathwayMultiRowSize).toEqual(initialSize);
+    spy.mockRestore();
+  });
 });

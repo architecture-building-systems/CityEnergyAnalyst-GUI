@@ -167,6 +167,29 @@ export const JobStartedAgo = ({ startTime, short = false }) => {
   );
 };
 
+// `JobState` in cea/interfaces/dashboard/lib/database/models.py: 0 PENDING, 1 STARTED,
+// 2 SUCCESS, 3 ERROR, 4 CANCELED, 5 KILLED.
+//
+// CEA palette throughout rather than the browser's colour keywords. Both unfinished states
+// share one colour with the in-progress badge in `JobInfoList`, which counts exactly these
+// two states; cancelled and unknown are grey because neither is a failure.
+const StateIcon = ({ state }) => {
+  switch (state) {
+    case 0:
+      return <ClockCircleOutlined style={{ color: UUEN_BLUE }} />;
+    case 1:
+      return <LoadingOutlined style={{ color: UUEN_BLUE }} />;
+    case 2:
+      return <CheckCircleFilled style={{ color: CEA_GREEN }} />;
+    case 3:
+      return <ExclamationCircleFilled style={{ color: ERROR_RED }} />;
+    case 4:
+      return <CloseCircleOutlined style={{ color: CEA_GREY }} />;
+    default:
+      return <QuestionCircleOutlined style={{ color: CEA_GREY }} />;
+  }
+};
+
 const JobInfoCard = ({ id, job }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -175,29 +198,6 @@ const JobInfoCard = ({ id, job }) => {
   const duration = job?.duration
     ? Math.round((job?.duration / 60) * 10) / 10
     : '-';
-
-  // `JobState` in cea/interfaces/dashboard/lib/database/models.py: 0 PENDING, 1 STARTED,
-  // 2 SUCCESS, 3 ERROR, 4 CANCELED, 5 KILLED.
-  //
-  // CEA palette throughout rather than the browser's colour keywords. Both unfinished states
-  // share one colour with the in-progress badge in `JobInfoList`, which counts exactly these
-  // two states; cancelled and unknown are grey because neither is a failure.
-  const StateIcon = ({ state }) => {
-    switch (state) {
-      case 0:
-        return <ClockCircleOutlined style={{ color: UUEN_BLUE }} />;
-      case 1:
-        return <LoadingOutlined style={{ color: UUEN_BLUE }} />;
-      case 2:
-        return <CheckCircleFilled style={{ color: CEA_GREEN }} />;
-      case 3:
-        return <ExclamationCircleFilled style={{ color: ERROR_RED }} />;
-      case 4:
-        return <CloseCircleOutlined style={{ color: CEA_GREY }} />;
-      default:
-        return <QuestionCircleOutlined style={{ color: CEA_GREY }} />;
-    }
-  };
 
   const handleClick = () => {
     setModalVisible(true);

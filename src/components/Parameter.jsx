@@ -1074,29 +1074,29 @@ export const CsvColumnSelect = ({
     sourceParameter ?? '__no_source_parameter__',
     form,
   );
-  const [columns, setColumns] = useState([]);
+  const [csvState, setCsvState] = useState({ file: null, columns: [] });
+  const isFile = sourceValue instanceof File;
 
   useEffect(() => {
+    if (!isFile) return undefined;
     let cancelled = false;
-
-    if (!(sourceValue instanceof File)) {
-      setColumns([]);
-      return undefined;
-    }
 
     readCsvHeaderColumns(sourceValue)
       .then((cols) => {
-        if (!cancelled) setColumns(cols);
+        if (!cancelled) setCsvState({ file: sourceValue, columns: cols });
       })
       .catch((e) => {
         console.error('Could not read CSV header for column preview:', e);
-        if (!cancelled) setColumns([]);
+        if (!cancelled) setCsvState({ file: sourceValue, columns: [] });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [sourceValue]);
+  }, [isFile, sourceValue]);
+
+  const columns =
+    isFile && csvState.file === sourceValue ? csvState.columns : [];
 
   if (columns.length === 0) {
     return (

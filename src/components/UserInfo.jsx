@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { COOKIE_NAME } from 'lib/api/axios';
 import { Avatar, Badge } from 'antd';
 import { useUserInfo } from 'stores/useUserQuery';
@@ -10,12 +10,7 @@ import { isElectron, openExternal } from 'utils/electron';
 const AUTH_URL = `${import.meta.env.VITE_AUTH_URL}`;
 
 const useUserLoggedIn = () => {
-  const [loggedIn, setLoggedIn] = useState(false);
-
-  useEffect(() => {
-    const parsedCookies = parseCookies();
-    if (parsedCookies[COOKIE_NAME]) setLoggedIn(true);
-  }, []);
+  const [loggedIn] = useState(() => Boolean(parseCookies()[COOKIE_NAME]));
 
   return loggedIn;
 };

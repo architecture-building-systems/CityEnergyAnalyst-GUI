@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Checkbox, ConfigProvider, Modal } from 'antd';
 
 import { CEA_PURPLE } from 'constants/theme';
@@ -24,6 +24,20 @@ const MAX_PICKS = MAX_TOTAL_COLUMNS - 1; // origin column is implicit
  * their previous selection.
  */
 const CompareModal = ({ open, onCancel }) => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [openSession, setOpenSession] = useState(0);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setOpenSession((s) => s + 1);
+    }
+  }
+  return (
+    <CompareModalContent key={openSession} open={open} onCancel={onCancel} />
+  );
+};
+
+const CompareModalContent = ({ open, onCancel }) => {
   const project = useProjectStore((s) => s.project);
   const scenario = useProjectStore((s) => s.scenario);
 
@@ -41,19 +55,11 @@ const CompareModal = ({ open, onCancel }) => {
     [siblingScenarios, scenario],
   );
 
-  const [picks, setPicks] = useState([]);
-
-  // Re-seed from saved comparisonSetup whenever the modal opens.
-  // Fresh selection on each open avoids the confusing case where a
-  // partial selection from a previous open hangs around after Cancel.
-  useEffect(() => {
-    if (!open) return;
-    if (comparisonSetup?.kind === 'inter-scenario') {
-      setPicks(comparisonSetup.scenarios || []);
-    } else {
-      setPicks([]);
-    }
-  }, [open, comparisonSetup]);
+  const [picks, setPicks] = useState(() =>
+    comparisonSetup?.kind === 'inter-scenario'
+      ? comparisonSetup.scenarios || []
+      : [],
+  );
 
   const remaining = MAX_PICKS - picks.length;
 
@@ -95,7 +101,7 @@ const CompareModal = ({ open, onCancel }) => {
         onOk={handleOk}
         onCancel={onCancel}
         okButtonProps={{ disabled: picks.length === 0 }}
-        destroyOnClose
+        destroyOnHidden
       >
         <div style={originRowStyle}>
           <span style={originBadgeStyle}>Current</span>

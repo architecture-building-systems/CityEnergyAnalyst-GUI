@@ -28,7 +28,7 @@ const CreateScenario = () => {
   const handleFormIndexChange = useCallback((index) => setFormIndex(index), []);
 
   // Store map state
-  const [controller, setController] = useState(true);
+  const controller = formIndex !== 2;
   const [viewState, setViewState] = useState();
   const [drawingMode, setDrawingMode] = useState(false);
   const [polygon, setPolygon] = useState();
@@ -47,10 +47,13 @@ const CreateScenario = () => {
     },
   );
 
-  const handleZoneGeometryChange = useCallback((zone) => {
-    setBuildings(zone);
-    setLocation(calcBoundsAndCenter(zone));
-  }, []);
+  const handleZoneGeometryChange = useCallback(
+    (zone) => {
+      setBuildings(zone);
+      setLocation(calcBoundsAndCenter(zone));
+    },
+    [setLocation],
+  );
 
   const initialValues = useMemo(
     () => ({
@@ -85,13 +88,8 @@ const CreateScenario = () => {
 
   useEffect(() => {
     if (formIndex === 2) {
-      // Disable map controller
-      setController(false);
       // Go to building location on last form
       setLocation(calcBoundsAndCenter(buildings));
-    } else {
-      // Enable map controller
-      setController(true);
     }
   }, [buildings, formIndex, setLocation]);
 

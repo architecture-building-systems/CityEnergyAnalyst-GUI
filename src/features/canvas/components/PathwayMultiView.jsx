@@ -190,33 +190,42 @@ function applyStateReferenceLines(div, stateYears) {
 // it with pointer events. The hit area is wider than the painted
 // L so the handle is grabbable without pixel-hunting.
 const ResizeCornerHandle = ({ getStartSize, onResize, ariaLabel }) => {
-  const dragRef = useRef(null);
+  const onResizeRef = useRef(onResize);
+  useEffect(() => {
+    onResizeRef.current = onResize;
+  }, [onResize]);
 
-  const handlePointerMove = useCallback(
-    (e) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      onResize(drag.start, e.clientX - drag.x, e.clientY - drag.y);
-    },
-    [onResize],
-  );
-
-  const handlePointerUp = useCallback(() => {
-    dragRef.current = null;
-    document.removeEventListener('pointermove', handlePointerMove);
-    document.removeEventListener('pointerup', handlePointerUp);
-  }, [handlePointerMove]);
+  const cleanupDragRef = useRef(null);
+  useEffect(() => () => cleanupDragRef.current?.(), []);
 
   const handlePointerDown = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    dragRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      start: getStartSize(),
+    cleanupDragRef.current?.();
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const start = getStartSize();
+
+    const onPointerMove = (moveEvent) => {
+      onResizeRef.current(
+        start,
+        moveEvent.clientX - startX,
+        moveEvent.clientY - startY,
+      );
     };
-    document.addEventListener('pointermove', handlePointerMove);
-    document.addEventListener('pointerup', handlePointerUp);
+
+    function cleanup() {
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', cleanup);
+      document.removeEventListener('pointercancel', cleanup);
+      cleanupDragRef.current = null;
+    }
+
+    cleanupDragRef.current = cleanup;
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup', cleanup);
+    document.addEventListener('pointercancel', cleanup);
   };
 
   return (
@@ -361,7 +370,10 @@ const PathwayMultiView = ({ onOpenDrawer } = {}) => {
     [handleAlignPlot],
   );
 
-  const pathwayNames = setup?.pathwayNames ?? [];
+  const pathwayNames = useMemo(
+    () => setup?.pathwayNames ?? [],
+    [setup?.pathwayNames],
+  );
   const scenario = parentScenario || projectScenario;
 
   // Per-row map stores registered by each `PathwayRow` on mount.
