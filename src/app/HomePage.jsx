@@ -27,7 +27,6 @@ import UserCheckGate from 'app/UserCheckGate';
 const Project = lazy(() => import('app/Project'));
 const CreateScenario = lazy(() => import('app/CreateScenario'));
 const UploadDownload = lazy(() => import('app/UploadDownload'));
-// const Dashboard = lazy(() => import('components/Dashboard/Dashboard'));
 const DatabaseEditor = lazy(() => import('app/DatabaseEditor'));
 const OnboardingPage = lazy(() => import('components/OnboardingPage'));
 const Canvas = lazy(() => import('features/canvas/components/CanvasPage'));
