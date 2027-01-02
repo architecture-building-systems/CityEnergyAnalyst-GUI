@@ -4,6 +4,7 @@ import { InputEditorIcon, BinAnimationIcon, RefreshIcon } from 'assets/icons';
 
 import CanvasPlot from './CanvasPlot';
 import { fitPlotToParent } from '../utils/plotResize';
+import { splitCaption } from '../utils/splitCaption';
 import { useCanvasStore } from '../stores/canvasStore';
 
 /**
@@ -202,16 +203,6 @@ const titleTextStyle = {
 const titleSeparatorStyle = {
   color: '#999',
   fontWeight: 400,
-};
-
-const splitCaption = (caption) => {
-  if (!caption) return { primaryTitle: '', secondaryTitle: '' };
-  const idx = caption.indexOf(',');
-  if (idx === -1) return { primaryTitle: caption, secondaryTitle: '' };
-  return {
-    primaryTitle: caption.slice(0, idx).trim(),
-    secondaryTitle: caption.slice(idx + 1).trim(),
-  };
 };
 
 export default PlotSlotCard;

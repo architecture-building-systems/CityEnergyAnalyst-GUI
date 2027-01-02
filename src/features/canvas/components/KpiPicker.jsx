@@ -162,8 +162,9 @@ const KpiPickerContent = ({
   const paramKeys = useMemo(() => Object.keys(paramSpec), [paramSpec]);
 
   // Derive effective args with defaults populated and stale choices
-  // pruned whenever paramSpec arrives or changes, without mutating
-  // argsDraft (avoids a duplicate fetch when defaults populate).
+  // pruned whenever paramSpec arrives or changes. Sync back to
+  // argsDraft when changed so dependent parameter fetches (e.g.
+  // phases_for_plan once plan_name defaults) refetch automatically.
   const effectiveArgs = useMemo(() => {
     if (step !== 2 || paramKeys.length === 0) return argsDraft;
     const next = { ...argsDraft };
@@ -186,8 +187,14 @@ const KpiPickerContent = ({
         next[key] = spec.default;
       }
     }
-    return next;
+    const keys = new Set([...Object.keys(argsDraft), ...Object.keys(next)]);
+    const changed = [...keys].some((key) => argsDraft[key] !== next[key]);
+    return changed ? next : argsDraft;
   }, [step, paramKeys, paramSpec, argsDraft]);
+
+  if (effectiveArgs !== argsDraft) {
+    setArgsDraft(effectiveArgs);
+  }
 
   const items = useMemo(
     () =>

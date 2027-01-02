@@ -96,6 +96,9 @@ describe('CreateScenario', () => {
     });
     expect(capturedEditableMapProps.controller).toBe(true);
 
+    // Initialize buildings before entering step 2 so recentering receives real geometry.
+    fireEvent.click(screen.getByRole('button', { name: 'set-buildings' }));
+    calcBoundsAndCenter.mockClear();
     setLocationMock.mockClear();
 
     // Step 2 derives controller=false and calls setLocation(calcBoundsAndCenter(buildings))
@@ -103,7 +106,16 @@ describe('CreateScenario', () => {
 
     expect(capturedEditableMapProps.controller).toBe(false);
     expect(calcBoundsAndCenter).toHaveBeenCalledTimes(1);
+    expect(calcBoundsAndCenter).toHaveBeenCalledWith({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: {}, geometry: null }],
+    });
     expect(setLocationMock).toHaveBeenCalledTimes(1);
+    expect(setLocationMock).toHaveBeenCalledWith({
+      boundingbox: [0, 0, 1, 1],
+      latitude: 1,
+      longitude: 1,
+    });
 
     // Returning to step 1 re-enables controller=true
     fireEvent.click(screen.getByRole('button', { name: 'step-1' }));

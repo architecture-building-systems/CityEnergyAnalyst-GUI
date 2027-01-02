@@ -44,21 +44,29 @@ describe('KpiPicker', () => {
     });
   });
 
-  it('does not trigger a duplicate parameter fetch when paramSpec populates defaults', () => {
-    mockUseFetchKpiParameters.mockImplementation(({ kpiId }) => {
+  it('sends derived defaults to useFetchKpiParameters so dependent dropdown options load', () => {
+    mockUseFetchKpiParameters.mockImplementation(({ kpiId, args }) => {
       if (!kpiId) {
         return { data: undefined, isLoading: false, isError: false };
       }
+      const hasPlan = args?.plan_name === 'plan-a';
       return {
         data: {
           parameters: {
-            plan: {
+            plan_name: {
               label: 'Plan',
               default: 'plan-a',
-              choices: [
-                { value: 'plan-a', label: 'Plan A' },
-                { value: 'plan-b', label: 'Plan B' },
-              ],
+              choices: [{ value: 'plan-a', label: 'Plan A' }],
+            },
+            phase: {
+              label: 'Phase',
+              default: hasPlan ? 'phase-1' : null,
+              choices: hasPlan
+                ? [
+                    { value: 'phase-1', label: 'Phase 1' },
+                    { value: 'phase-2', label: 'Phase 2' },
+                  ]
+                : [],
             },
           },
         },
@@ -81,21 +89,24 @@ describe('KpiPicker', () => {
     fireEvent.click(screen.getByLabelText(/Total Demand/i));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
-    // Step 2 active: useFetchKpiParameters should only be called with raw
-    // argsDraft ({}), NOT re-fetched with the populated default { plan: 'plan-a' }.
+    // Step 2 refetches with the derived default plan_name so dependent Phase choices load.
     const step2Calls = mockUseFetchKpiParameters.mock.calls
       .map(([arg]) => arg)
       .filter((arg) => arg.kpiId === 'demand.total');
-    expect(step2Calls.length).toBeGreaterThan(0);
-    expect(
-      step2Calls.every((arg) => Object.keys(arg.args || {}).length === 0),
-    ).toBe(true);
+    expect(step2Calls.some((arg) => arg.args?.plan_name === 'plan-a')).toBe(
+      true,
+    );
 
-    // Confirming still submits the derived default value.
+    // Phase dropdown is enabled and selectable.
+    const phaseCombobox = screen.getAllByRole('combobox')[1];
+    expect(phaseCombobox).not.toBeDisabled();
+    fireEvent.mouseDown(phaseCombobox);
+    fireEvent.click(screen.getByTitle('Phase 2'));
+
     fireEvent.click(screen.getByRole('button', { name: 'Add KPI' }));
     expect(onConfirm).toHaveBeenCalledWith(
       'demand.total',
-      { plan: 'plan-a' },
+      { plan_name: 'plan-a', phase: 'phase-2' },
       null,
     );
   });
